@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: household
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: household
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - household_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  household_postgres_data:

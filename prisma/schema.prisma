@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum HouseholdRole {
+  OWNER
+  MEMBER
+}
+
+enum ChoreFrequency {
+  ONCE
+  WEEKLY
+}
+
+model User {
+  id           String            @id @default(cuid())
+  name         String
+  email        String            @unique
+  passwordHash String
+  createdAt    DateTime          @default(now())
+  memberships  HouseholdMember[]
+  expenses     Expense[]
+  chores       Chore[]
+}
+
+model Household {
+  id        String            @id @default(cuid())
+  name      String
+  inviteCode String           @unique @db.VarChar(6)
+  createdAt DateTime          @default(now())
+  members   HouseholdMember[]
+  expenses  Expense[]
+  chores    Chore[]
+}
+
+model HouseholdMember {
+  id          String         @id @default(cuid())
+  userId      String
+  householdId String
+  role        HouseholdRole  @default(MEMBER)
+  joinedAt    DateTime       @default(now())
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  household   Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, householdId])
+  @@index([householdId, role])
+}
+
+model Expense {
+  id           String    @id @default(cuid())
+  householdId  String
+  paidByUserId String
+  title        String
+  amountCents  Int
+  isSettled    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  household    Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  paidBy       User      @relation(fields: [paidByUserId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, createdAt])
+  @@index([paidByUserId])
+}
+
+model Chore {
+  id             String         @id @default(cuid())
+  householdId    String
+  title          String
+  assignedUserId String
+  dueDate        DateTime
+  frequency      ChoreFrequency @default(ONCE)
+  isCompleted    Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  household      Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  assignedUser   User           @relation(fields: [assignedUserId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, dueDate])
+  @@index([assignedUserId, isCompleted])
+}
