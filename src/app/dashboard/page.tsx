@@ -11,6 +11,8 @@ import { AddExpenseForm } from "@/app/dashboard/add-expense-form";
 import { ExpenseLedger } from "@/app/dashboard/expense-ledger";
 import { NetBalancesCard } from "@/app/dashboard/net-balances-card";
 import { ActiveChoresList } from "@/app/dashboard/active-chores-list";
+import { SettlementHistory } from "@/app/dashboard/settlement-history";
+import { InviteCodeControls } from "@/app/dashboard/invite-code-controls";
 import { CreateChoreForm } from "@/app/dashboard/create-chore-form";
 
 async function getDashboardContext() {
@@ -31,7 +33,7 @@ function DashboardSkeleton() {
 
 async function DashboardContent(): Promise<ReactNode> {
   const { household, membership, householdId, userId } = await getDashboardContext();
-  const [householdMembers, expenses, chores] = await Promise.all([
+  const [householdMembers, expenses, chores, payments] = await Promise.all([
     prisma.householdMember.findMany({
       where: { householdId },
       orderBy: [{ joinedAt: "asc" }, { userId: "asc" }],
@@ -47,6 +49,11 @@ async function DashboardContent(): Promise<ReactNode> {
       orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
       include: { assignedUser: { select: { name: true } } },
     }),
+    prisma.payment.findMany({
+      where: { householdId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      include: { fromUser: { select: { name: true } }, toUser: { select: { name: true } }, recordedBy: { select: { name: true } } },
+    }),
   ]);
 
   const balanceMembers = householdMembers.map(({ user }) => user);
@@ -54,6 +61,7 @@ async function DashboardContent(): Promise<ReactNode> {
   const debts = calculateNetBalances(
     balanceMembers,
     unsettledExpenses.map(({ amountCents, paidByUserId }) => ({ amountCents, paidByUserId })),
+    payments.map(({ amountCents, fromUserId, toUserId }) => ({ amountCents, fromUserId, toUserId })),
   );
   const openTotalCents = unsettledExpenses.reduce((total, expense) => total + expense.amountCents, 0);
 
@@ -81,7 +89,7 @@ async function DashboardContent(): Promise<ReactNode> {
               <p className="mt-3 max-w-xl text-sm leading-6 text-white/65 sm:text-base">Your shared home at a glance. A little clarity goes a long way.</p>
               <div className="mt-6 inline-flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.06] px-4 py-3">
                 <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-white/50">Household invite code</p><p className="mt-1 font-mono text-lg font-bold tracking-[.25em] text-[#d4f08a]">{household.inviteCode}</p></div>
-                <span className="h-9 w-px bg-white/15"/><p className="max-w-28 text-xs leading-4 text-white/55">Share it with someone at home</p>
+                <span className="h-9 w-px bg-white/15"/><div><p className="max-w-28 text-xs leading-4 text-white/55">Share it with someone at home</p><InviteCodeControls owner={membership.role === "OWNER"}/></div>
               </div>
             </div>
             <a href="#expenses" className="group relative inline-flex w-fit items-center gap-2 rounded-full bg-[#d4f08a] px-5 py-3 text-sm font-bold text-[#173d30] transition hover:-translate-y-0.5 hover:bg-[#e1f7a8]">See what needs sorting <ArrowDown size={16} className="transition group-hover:translate-y-0.5"/></a>
@@ -96,13 +104,14 @@ async function DashboardContent(): Promise<ReactNode> {
 
         <section id="expenses" className="scroll-mt-24 pt-12">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.2em] text-[#84947e]">MONEY, MADE SIMPLE</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Shared expenses</h2></div><span className="inline-flex items-center gap-1 text-xs font-medium text-[#859188]">Everyone stays in the loop <ArrowUpRight size={14}/></span></div>
-          <div className="grid items-start gap-5 lg:grid-cols-[1.05fr_.95fr]"><NetBalancesCard debts={debts} unsettledCount={unsettledExpenses.length}/><AddExpenseForm members={balanceMembers} currentUserId={userId}/></div>
-          <div className="mt-5"><ExpenseLedger expenses={expenses}/></div>
+          <div className="grid items-start gap-5 lg:grid-cols-[1.05fr_.95fr]"><NetBalancesCard debts={debts} unsettledCount={unsettledExpenses.length} currentUserId={userId}/><AddExpenseForm members={balanceMembers} currentUserId={userId}/></div>
+          <div className="mt-5"><SettlementHistory payments={payments}/></div>
+          <div className="mt-5"><ExpenseLedger expenses={expenses} currentUserId={userId}/></div>
         </section>
 
         <section id="chores" className="scroll-mt-24 pt-14">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.2em] text-[#a48662]">LITTLE THINGS, SHARED</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.04em]">The household rhythm</h2></div><span className="inline-flex items-center gap-2 rounded-full bg-[#e8efdf] px-3 py-1.5 text-xs font-semibold text-[#55745a]"><Check size={14}/> One task at a time</span></div>
-          <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_.75fr]"><ActiveChoresList chores={chores}/><CreateChoreForm members={balanceMembers} currentUserId={userId}/></div>
+          <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_.75fr]"><ActiveChoresList chores={chores} currentUserId={userId}/><CreateChoreForm members={balanceMembers} currentUserId={userId}/></div>
         </section>
 
         <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-[#e4e7df] pt-5 text-xs text-[#87938c]"><p>{household.name} · Your role: <span className="font-semibold text-[#51685a]">{membership.role.toLowerCase()}</span></p><p>Made for a little more together.</p></footer>

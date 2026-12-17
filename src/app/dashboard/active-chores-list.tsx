@@ -9,10 +9,12 @@ export type ActiveChore = {
   assignedUser: {
     name: string;
   };
+  createdByUserId: string;
 };
 
 type ActiveChoresListProps = {
   chores: ActiveChore[];
+  currentUserId: string;
 };
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -23,7 +25,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export function ActiveChoresList({ chores }: ActiveChoresListProps) {
+export function ActiveChoresList({ chores, currentUserId }: ActiveChoresListProps) {
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -68,7 +70,7 @@ export function ActiveChoresList({ chores }: ActiveChoresListProps) {
                     </p>
                   )}
                 </div>
-                <ChoreActions choreId={chore.id} frequency={chore.frequency} />
+                <ChoreActions choreId={chore.id} frequency={chore.frequency} canDelete={chore.createdByUserId === currentUserId} />
               </li>
             );
           })}

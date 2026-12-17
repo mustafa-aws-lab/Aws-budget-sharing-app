@@ -1,5 +1,6 @@
 import { formatCurrencyFromCents } from "@/lib/currency";
 import { ReceiptText } from "lucide-react";
+import { DeleteExpenseButton } from "@/app/dashboard/delete-expense-button";
 
 export type LedgerExpense = {
   id: string;
@@ -10,10 +11,12 @@ export type LedgerExpense = {
   paidBy: {
     name: string;
   };
+  createdByUserId: string;
 };
 
 type ExpenseLedgerProps = {
   expenses: LedgerExpense[];
+  currentUserId: string;
 };
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -22,7 +25,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-export function ExpenseLedger({ expenses }: ExpenseLedgerProps) {
+export function ExpenseLedger({ expenses, currentUserId }: ExpenseLedgerProps) {
   return (
     <section className="overflow-hidden rounded-[1.75rem] border border-[#e7e9e1] bg-white shadow-[0_15px_45px_-35px_rgba(18,57,39,.36)]">
       <div className="border-b border-[#edf0e9] px-6 py-5 sm:px-8">
@@ -70,6 +73,7 @@ export function ExpenseLedger({ expenses }: ExpenseLedgerProps) {
                     >
                       {expense.isSettled ? "Settled" : "Unsettled"}
                     </span>
+                    {expense.createdByUserId === currentUserId && <div className="mt-1"><DeleteExpenseButton id={expense.id}/></div>}
                   </td>
                 </tr>
               ))}

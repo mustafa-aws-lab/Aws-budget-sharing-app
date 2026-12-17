@@ -2,23 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { AuthGuardError, requireHouseholdMember } from "@/lib/auth-guard";
 import type { ExpenseActionState } from "@/lib/expense-action-state";
 import { prisma } from "@/lib/prisma";
+import { dollarsToCents } from "@/lib/currency";
+import { canManageCreatedRecord } from "@/lib/household-access";
 
-const amountCentsSchema = z
-  .string()
-  .trim()
-  .regex(/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/, "Enter a dollar amount with up to 2 decimal places.")
-  .transform((amount) => {
-    const [dollars, cents = ""] = amount.split(".");
-    return Number(dollars) * 100 + Number(cents.padEnd(2, "0"));
-  })
-  .refine(
-    (amountCents) =>
-      Number.isSafeInteger(amountCents) && amountCents > 0 && amountCents <= 2_147_483_647,
-    "Enter an amount between $0.01 and $21,474,836.47.",
-  );
+const amountCentsSchema = z.string().transform(dollarsToCents).refine((amount) => amount !== null,
+  "Enter an amount between $0.01 and $21,474,836.47 with up to 2 decimal places.").transform((amount) => amount!);
 
 const addExpenseSchema = z.object({
   title: z.string().trim().min(1, "Enter a description.").max(120, "Description is too long."),
@@ -72,6 +64,7 @@ export async function addExpense(
     await prisma.expense.create({
       data: {
         householdId: membership.householdId,
+        createdByUserId: membership.userId,
         paidByUserId: payer.userId,
         title: parsed.data.title,
         amountCents: parsed.data.amountCents,
@@ -85,33 +78,60 @@ export async function addExpense(
   return { error: null, success: "Expense added to the household ledger." };
 }
 
-export async function settleExpenses(
+export async function recordPayment(
   _previousState: ExpenseActionState,
-  _formData: FormData,
+  formData: FormData,
 ): Promise<ExpenseActionState> {
   const membership = await getMembership();
   if (!membership) return { error: "Your session or household membership has expired. Sign in again.", success: null };
 
   try {
-    const result = await prisma.$transaction((transaction) =>
-      transaction.expense.updateMany({
-        where: {
-          householdId: membership.householdId,
-          isSettled: false,
-        },
-        data: { isSettled: true },
-      }),
-    );
+    const schema = z.object({ toUserId: z.string().min(1), amountCents: amountCentsSchema });
+    const parsed = schema.safeParse({ toUserId: formData.get("toUserId"), amountCents: formData.get("amount") });
+    if (!parsed.success) return { error: firstIssueMessage(parsed.error), success: null };
+    if (parsed.data.toUserId === membership.userId) return { error: "Choose another household member as the recipient.", success: null };
+    const { calculateNetBalances } = await import("@/lib/balances");
+    const result = await prisma.$transaction(async (transaction) => {
+      const members = await transaction.householdMember.findMany({ where: { householdId: membership.householdId }, select: { userId: true } });
+      if (!members.some((member) => member.userId === parsed.data.toUserId)) return "recipient" as const;
+      const [expenses, payments] = await Promise.all([
+        transaction.expense.findMany({ where: { householdId: membership.householdId, isSettled: false }, select: { amountCents: true, paidByUserId: true } }),
+        transaction.payment.findMany({ where: { householdId: membership.householdId }, select: { amountCents: true, fromUserId: true, toUserId: true } }),
+      ]);
+      const debts = calculateNetBalances(members.map(({ userId }) => ({ id: userId, name: userId })), expenses, payments);
+      const debt = debts.find((item) => item.fromUser.id === membership.userId && item.toUser.id === parsed.data.toUserId);
+      if (!debt || parsed.data.amountCents > debt.amountCents) return "amount" as const;
+      await transaction.payment.create({ data: {
+        householdId: membership.householdId,
+        fromUserId: membership.userId,
+        toUserId: parsed.data.toUserId,
+        recordedByUserId: membership.userId,
+        amountCents: parsed.data.amountCents,
+      } });
+      return "ok" as const;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (result === "recipient") return { error: "The recipient must be in your household.", success: null };
+    if (result === "amount") return { error: "Payment must not exceed the amount you currently owe this member.", success: null };
 
     revalidatePath("/dashboard");
     return {
       error: null,
-      success:
-        result.count > 0
-          ? `${result.count} expense${result.count === 1 ? "" : "s"} marked as settled.`
-          : "There were no unsettled expenses to settle.",
+      success: "Payment recorded in settlement history.",
     };
   } catch {
     return { error: "We couldn't settle the expenses. Please try again.", success: null };
   }
+}
+
+export async function deleteExpense(_previousState: ExpenseActionState, formData: FormData): Promise<ExpenseActionState> {
+  const membership = await getMembership();
+  if (!membership) return { error: "Your session or household membership has expired. Sign in again.", success: null };
+  const id = z.string().min(1).safeParse(formData.get("expenseId"));
+  if (!id.success) return { error: "Choose an expense.", success: null };
+  const expense = await prisma.expense.findFirst({ where: { id: id.data, householdId: membership.householdId }, select: { createdByUserId: true } });
+  if (!expense || !canManageCreatedRecord(membership.userId, expense.createdByUserId)) return { error: "Only the person who created this expense can remove it.", success: null };
+  const result = await prisma.expense.deleteMany({ where: { id: id.data, householdId: membership.householdId, createdByUserId: membership.userId } });
+  if (!result.count) return { error: "Only the person who added this expense can remove it.", success: null };
+  revalidatePath("/dashboard");
+  return { error: null, success: "Expense removed." };
 }

@@ -7,6 +7,7 @@ export type BalanceExpense = {
   amountCents: number;
   paidByUserId: string;
 };
+export type BalancePayment = { amountCents: number; fromUserId: string; toUserId: string };
 
 export type PeerDebt = {
   fromUser: BalanceMember;
@@ -21,6 +22,7 @@ export type PeerDebt = {
 export function calculateNetBalances(
   householdMembers: readonly BalanceMember[],
   unsettledExpenses: readonly BalanceExpense[],
+  payments: readonly BalancePayment[] = [],
 ): PeerDebt[] {
   if (householdMembers.length === 0) return [];
 
@@ -49,6 +51,17 @@ export function calculateNetBalances(
       expense.paidByUserId,
       netCentsByUserId.get(expense.paidByUserId)! + expense.amountCents,
     );
+  }
+
+  for (const payment of payments) {
+    if (!Number.isSafeInteger(payment.amountCents) || payment.amountCents < 0) {
+      throw new RangeError("Payment amountCents must be a non-negative safe integer.");
+    }
+    if (!memberById.has(payment.fromUserId) || !memberById.has(payment.toUserId)) {
+      throw new Error("Every payment participant must be a member of this household.");
+    }
+    netCentsByUserId.set(payment.fromUserId, netCentsByUserId.get(payment.fromUserId)! + payment.amountCents);
+    netCentsByUserId.set(payment.toUserId, netCentsByUserId.get(payment.toUserId)! - payment.amountCents);
   }
 
   const debtors = members

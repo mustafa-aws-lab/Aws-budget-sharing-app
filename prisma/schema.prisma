@@ -27,6 +27,11 @@ model User {
   memberships  HouseholdMember[]
   expenses     Expense[]
   chores       Chore[]
+  createdExpenses Expense[] @relation("ExpenseCreator")
+  createdChores Chore[] @relation("ChoreCreator")
+  recordedPayments Payment[] @relation("PaymentRecorder")
+  sentPayments Payment[] @relation("PaymentSender")
+  receivedPayments Payment[] @relation("PaymentRecipient")
 }
 
 model Household {
@@ -37,6 +42,7 @@ model Household {
   members   HouseholdMember[]
   expenses  Expense[]
   chores    Chore[]
+  payments  Payment[]
 }
 
 model HouseholdMember {
@@ -56,15 +62,18 @@ model Expense {
   id           String    @id @default(cuid())
   householdId  String
   paidByUserId String
+  createdByUserId String
   title        String
   amountCents  Int
   isSettled    Boolean   @default(false)
   createdAt    DateTime  @default(now())
   household    Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
   paidBy       User      @relation(fields: [paidByUserId], references: [id], onDelete: Restrict)
+  createdBy    User      @relation("ExpenseCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
 
   @@index([householdId, createdAt])
   @@index([paidByUserId])
+  @@index([createdByUserId])
 }
 
 model Chore {
@@ -72,13 +81,40 @@ model Chore {
   householdId    String
   title          String
   assignedUserId String
+  createdByUserId String
   dueDate        DateTime
   frequency      ChoreFrequency @default(ONCE)
   isCompleted    Boolean        @default(false)
   createdAt      DateTime       @default(now())
   household      Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
   assignedUser   User           @relation(fields: [assignedUserId], references: [id], onDelete: Restrict)
+  createdBy      User           @relation("ChoreCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
 
   @@index([householdId, dueDate])
   @@index([assignedUserId, isCompleted])
+  @@index([createdByUserId])
+}
+
+model Payment {
+  id              String   @id @default(cuid())
+  householdId     String
+  fromUserId      String
+  toUserId        String
+  recordedByUserId String
+  amountCents     Int
+  createdAt       DateTime @default(now())
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  fromUser        User @relation("PaymentSender", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser          User @relation("PaymentRecipient", fields: [toUserId], references: [id], onDelete: Restrict)
+  recordedBy      User @relation("PaymentRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, createdAt])
+  @@index([fromUserId, toUserId])
+}
+
+model RateLimitBucket {
+  key        String   @id
+  count      Int      @default(0)
+  expiresAt  DateTime
+  @@index([expiresAt])
 }

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { AuthGuardError, requireHouseholdMember } from "@/lib/auth-guard";
 import type { ChoreActionState } from "@/lib/chore-action-state";
 import { prisma } from "@/lib/prisma";
+import { nextWeeklyChoreTurn } from "@/lib/chore-rotation";
+import { canManageCreatedRecord } from "@/lib/household-access";
 
 const isCalendarDate = (value: string) => {
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -22,7 +24,6 @@ const createChoreSchema = z.object({
 });
 
 const choreIdSchema = z.object({ choreId: z.string().trim().min(1, "Choose a chore.") });
-const millisecondsInWeek = 7 * 24 * 60 * 60 * 1000;
 
 function firstIssueMessage(error: z.ZodError) {
   return error.issues[0]?.message ?? "Check the chore details and try again.";
@@ -76,6 +77,7 @@ export async function createChore(
     await prisma.chore.create({
       data: {
         householdId: membership.householdId,
+        createdByUserId: membership.userId,
         title: parsed.data.title,
         assignedUserId: assignee.userId,
         dueDate: new Date(`${parsed.data.dueDate}T00:00:00.000Z`),
@@ -143,16 +145,14 @@ export async function completeChore(
 
       if (householdMembers.length === 0) return { kind: "no-members" as const };
 
-      const currentAssigneeIndex = householdMembers.findIndex(
-        (member) => member.userId === chore.assignedUserId,
+      const nextTurn = nextWeeklyChoreTurn(
+        householdMembers.map((member) => member.userId),
+        chore.assignedUserId,
+        chore.dueDate,
       );
-      const nextAssigneeIndex =
-        currentAssigneeIndex < 0 ? 0 : (currentAssigneeIndex + 1) % householdMembers.length;
-      const nextAssignee = householdMembers[nextAssigneeIndex];
-      const nextDueDate = new Date(chore.dueDate.getTime() + millisecondsInWeek);
 
       const update = await transaction.chore.updateMany({
-        where: {
+      where: {
           id: chore.id,
           householdId: membership.householdId,
           isCompleted: false,
@@ -161,8 +161,8 @@ export async function completeChore(
           assignedUserId: chore.assignedUserId,
         },
         data: {
-          dueDate: nextDueDate,
-          assignedUserId: nextAssignee.userId,
+          dueDate: nextTurn.dueDate,
+          assignedUserId: nextTurn.assignedUserId,
         },
       });
 
@@ -205,10 +205,15 @@ export async function deleteChore(
   if (!parsed.success) return { error: firstIssueMessage(parsed.error), success: null };
 
   try {
+    const existing = await prisma.chore.findFirst({ where: { id: parsed.data.choreId, householdId: membership.householdId }, select: { createdByUserId: true } });
+    if (!existing || !canManageCreatedRecord(membership.userId, existing.createdByUserId)) {
+      return { error: "Only the person who created this chore can remove it.", success: null };
+    }
     const result = await prisma.chore.deleteMany({
       where: {
         id: parsed.data.choreId,
         householdId: membership.householdId,
+        createdByUserId: membership.userId,
       },
     });
 

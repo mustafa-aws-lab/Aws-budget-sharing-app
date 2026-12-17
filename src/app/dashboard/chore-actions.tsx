@@ -8,9 +8,10 @@ import { Check, LoaderCircle, Trash2 } from "lucide-react";
 type ChoreActionsProps = {
   choreId: string;
   frequency: "ONCE" | "WEEKLY";
+  canDelete: boolean;
 };
 
-export function ChoreActions({ choreId, frequency }: ChoreActionsProps) {
+export function ChoreActions({ choreId, frequency, canDelete }: ChoreActionsProps) {
   const [completeState, completeAction, completing] = useActionState(
     completeChore,
     initialChoreActionState,
@@ -36,7 +37,7 @@ export function ChoreActions({ choreId, frequency }: ChoreActionsProps) {
           {completing ? <><LoaderCircle size={14} className="animate-spin"/> Saving…</> : <><Check size={14}/> Complete</>}
         </button>
       </form>
-      <form action={deleteAction} onSubmit={confirmDelete}>
+      {canDelete && <form action={deleteAction} onSubmit={confirmDelete}>
         <input type="hidden" name="choreId" value={choreId} />
         <button
           className="inline-flex items-center gap-1.5 rounded-xl border border-[#e3e7e1] px-3 py-2.5 text-xs font-semibold text-[#78857c] transition hover:border-[#efd1cb] hover:bg-[#fff8f5] hover:text-[#a3483d] disabled:cursor-wait disabled:opacity-60"
@@ -46,7 +47,7 @@ export function ChoreActions({ choreId, frequency }: ChoreActionsProps) {
         >
           {deleting ? <><LoaderCircle size={14} className="animate-spin"/> Removing…</> : <><Trash2 size={14}/> Remove</>}
         </button>
-      </form>
+      </form>}
       {(completeState.error || deleteState.error) && (
         <p className="basis-full text-xs text-[#a3483d]" role="alert">
           {completeState.error ?? deleteState.error}

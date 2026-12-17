@@ -6,6 +6,7 @@ import { z } from "zod";
 import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import type { ActionState } from "@/lib/action-state";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const emailSchema = z
   .string()
@@ -62,6 +63,7 @@ export async function loginAction(
   });
 
   if (!parsed.success) return { error: firstIssueMessage(parsed.error) };
+  if (!(await checkRateLimit("login", parsed.data.email))) return { error: "Too many sign-in attempts. Try again in 15 minutes." };
 
   try {
     await signIn("credentials", {
@@ -91,6 +93,7 @@ export async function registerAction(
   });
 
   if (!parsed.success) return { error: firstIssueMessage(parsed.error) };
+  if (!(await checkRateLimit("registration", parsed.data.email))) return { error: "Too many account creation attempts. Try again later." };
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
 

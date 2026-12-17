@@ -1,14 +1,15 @@
 import type { PeerDebt } from "@/lib/balances";
 import { formatCurrencyFromCents } from "@/lib/currency";
-import { SettleAllButton } from "@/app/dashboard/settle-all-button";
+import { RecordPaymentForm } from "@/app/dashboard/record-payment-form";
 import { ArrowDownLeft, CircleCheck, HandCoins } from "lucide-react";
 
 type NetBalancesCardProps = {
   debts: PeerDebt[];
   unsettledCount: number;
+  currentUserId: string;
 };
 
-export function NetBalancesCard({ debts, unsettledCount }: NetBalancesCardProps) {
+export function NetBalancesCard({ debts, unsettledCount, currentUserId }: NetBalancesCardProps) {
   return (
     <section className="rounded-[1.75rem] border border-[#e7e9e1] bg-white p-6 shadow-[0_15px_45px_-35px_rgba(18,57,39,.36)] sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -37,9 +38,12 @@ export function NetBalancesCard({ debts, unsettledCount }: NetBalancesCardProps)
                 <span> owes </span>
                 <span className="font-semibold text-[#263b2e]">{debt.toUser.name}</span>
               </p>
-              <span className="rounded-xl bg-[#f3f6ef] px-3 py-2 font-semibold tabular-nums text-[#315f49]">
-                {formatCurrencyFromCents(debt.amountCents)}
-              </span>
+              <div className="text-right">
+                <span className="rounded-xl bg-[#f3f6ef] px-3 py-2 font-semibold tabular-nums text-[#315f49]">
+                  {formatCurrencyFromCents(debt.amountCents)}
+                </span>
+                {debt.fromUser.id === currentUserId && <RecordPaymentForm debt={debt} />}
+              </div>
             </li>
           ))}
         </ul>
@@ -49,7 +53,7 @@ export function NetBalancesCard({ debts, unsettledCount }: NetBalancesCardProps)
         </p>
       )}
 
-      <SettleAllButton unsettledCount={unsettledCount} />
+      <p className="mt-5 text-xs text-[#87938c]">Record payments individually. Amounts are editable and each payment stays in settlement history.</p>
     </section>
   );
 }

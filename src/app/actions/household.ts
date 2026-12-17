@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { AuthGuardError, requireHouseholdMember } from "@/lib/auth-guard";
+import { checkRateLimit } from "@/lib/rate-limit";
 import type { ActionState } from "@/lib/action-state";
 
 const createHouseholdSchema = z.object({
@@ -104,6 +106,7 @@ export async function joinHousehold(
   const userId = await requireSignedInUserId();
   const parsed = joinHouseholdSchema.safeParse({ inviteCode: formData.get("inviteCode") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter an invite code." };
+  if (!(await checkRateLimit("join", parsed.data.inviteCode))) return { error: "Too many join attempts. Try again in 15 minutes." };
 
   await redirectIfAlreadyInHousehold(userId);
 
@@ -143,4 +146,29 @@ export async function joinHousehold(
 
   revalidatePath("/dashboard");
   redirect("/dashboard");
+}
+
+export async function regenerateInviteCode(): Promise<ActionState> {
+  let membership;
+  try { membership = await requireHouseholdMember(); }
+  catch (error) {
+    if (error instanceof AuthGuardError) return { error: "Sign in and join a household first." };
+    throw error;
+  }
+  if (membership.role !== "OWNER") return { error: "Only the household owner can regenerate the invite code." };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const result = await prisma.household.updateMany({
+        where: { id: membership.householdId },
+        data: { inviteCode: createInviteCode() },
+      });
+      if (result.count !== 1) return { error: "Household not found." };
+      revalidatePath("/dashboard");
+      return { error: null };
+    } catch (error) {
+      if (isUniqueConstraintError(error)) continue;
+      return { error: "We couldn't regenerate the invite code. Please try again." };
+    }
+  }
+  return { error: "We couldn't generate a unique invite code. Please try again." };
 }
