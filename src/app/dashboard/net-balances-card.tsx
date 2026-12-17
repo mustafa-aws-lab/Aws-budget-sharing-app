@@ -1,6 +1,7 @@
 import type { PeerDebt } from "@/lib/balances";
 import { formatCurrencyFromCents } from "@/lib/currency";
 import { SettleAllButton } from "@/app/dashboard/settle-all-button";
+import { ArrowDownLeft, CircleCheck, HandCoins } from "lucide-react";
 
 type NetBalancesCardProps = {
   debts: PeerDebt[];
@@ -9,16 +10,17 @@ type NetBalancesCardProps = {
 
 export function NetBalancesCard({ debts, unsettledCount }: NetBalancesCardProps) {
   return (
-    <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+    <section className="rounded-[1.75rem] border border-[#e7e9e1] bg-white p-6 shadow-[0_15px_45px_-35px_rgba(18,57,39,.36)] sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-emerald-800">HOUSEHOLD SNAPSHOT</p>
-          <h2 className="mt-2 text-xl font-semibold text-zinc-950">Net balances</h2>
-          <p className="mt-2 text-sm text-zinc-600">
-            Open expenses are split equally between household members.
-          </p>
+        <div className="flex gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#e8efdf] text-[#4c754f]"><HandCoins size={20} /></span>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#84947e]">HOUSEHOLD SNAPSHOT</p>
+            <h2 className="mt-1 text-xl font-semibold tracking-[-.025em] text-[#1b3427]">Net balances</h2>
+            <p className="mt-2 text-sm leading-5 text-[#758279]">Open expenses are split equally between household members.</p>
+          </div>
         </div>
-        <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+        <span className="rounded-full bg-[#fff2dc] px-3 py-1.5 text-xs font-semibold text-[#9a672c]">
           {unsettledCount} unsettled
         </span>
       </div>
@@ -30,20 +32,20 @@ export function NetBalancesCard({ debts, unsettledCount }: NetBalancesCardProps)
               key={`${debt.fromUser.id}-${debt.toUser.id}`}
               className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0"
             >
-              <p className="text-sm text-zinc-700">
-                <span className="font-semibold text-zinc-950">{debt.fromUser.name}</span>
+              <p className="flex items-center gap-2 text-sm text-[#68776e]">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#f1eee6] text-[#86765d]"><ArrowDownLeft size={15}/></span><span className="font-semibold text-[#263b2e]">{debt.fromUser.name}</span>
                 <span> owes </span>
-                <span className="font-semibold text-zinc-950">{debt.toUser.name}</span>
+                <span className="font-semibold text-[#263b2e]">{debt.toUser.name}</span>
               </p>
-              <span className="font-semibold tabular-nums text-zinc-950">
+              <span className="rounded-xl bg-[#f3f6ef] px-3 py-2 font-semibold tabular-nums text-[#315f49]">
                 {formatCurrencyFromCents(debt.amountCents)}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-6 rounded-2xl bg-emerald-50 px-4 py-4 text-sm text-emerald-900">
-          No one owes a net amount for the current open expenses.
+        <p className="mt-6 flex items-center gap-3 rounded-2xl bg-[#f1f6ed] px-4 py-4 text-sm text-[#47664d]">
+          <CircleCheck size={19} className="shrink-0"/> Everyone is even on the current open expenses.
         </p>
       )}
 

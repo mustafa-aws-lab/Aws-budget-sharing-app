@@ -3,6 +3,7 @@
 import { useActionState, type FormEvent } from "react";
 import { completeChore, deleteChore } from "@/actions/chores";
 import { initialChoreActionState } from "@/lib/chore-action-state";
+import { Check, LoaderCircle, Trash2 } from "lucide-react";
 
 type ChoreActionsProps = {
   choreId: string;
@@ -27,32 +28,32 @@ export function ChoreActions({ choreId, frequency }: ChoreActionsProps) {
       <form action={completeAction}>
         <input type="hidden" name="choreId" value={choreId} />
         <button
-          className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#214b38] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#173d30] disabled:cursor-wait disabled:opacity-60"
           type="submit"
           disabled={completing || deleting}
           title={frequency === "WEEKLY" ? "Complete and move to the next weekly turn" : "Mark this chore complete"}
         >
-          {completing ? "Saving…" : "Complete"}
+          {completing ? <><LoaderCircle size={14} className="animate-spin"/> Saving…</> : <><Check size={14}/> Complete</>}
         </button>
       </form>
       <form action={deleteAction} onSubmit={confirmDelete}>
         <input type="hidden" name="choreId" value={choreId} />
         <button
-          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold text-zinc-600 transition hover:border-rose-300 hover:text-rose-700 disabled:cursor-wait disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e3e7e1] px-3 py-2.5 text-xs font-semibold text-[#78857c] transition hover:border-[#efd1cb] hover:bg-[#fff8f5] hover:text-[#a3483d] disabled:cursor-wait disabled:opacity-60"
           type="submit"
           disabled={completing || deleting}
           aria-label="Delete chore"
         >
-          {deleting ? "Removing…" : "Remove"}
+          {deleting ? <><LoaderCircle size={14} className="animate-spin"/> Removing…</> : <><Trash2 size={14}/> Remove</>}
         </button>
       </form>
       {(completeState.error || deleteState.error) && (
-        <p className="basis-full text-xs text-rose-700" role="alert">
+        <p className="basis-full text-xs text-[#a3483d]" role="alert">
           {completeState.error ?? deleteState.error}
         </p>
       )}
       {(completeState.success || deleteState.success) && (
-        <p className="basis-full text-xs text-emerald-800" role="status">
+        <p className="basis-full text-xs text-[#52764e]" role="status">
           {completeState.success ?? deleteState.success}
         </p>
       )}

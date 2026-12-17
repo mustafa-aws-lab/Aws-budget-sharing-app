@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { addExpense } from "@/actions/expenses";
 import { initialExpenseActionState } from "@/lib/expense-action-state";
 import type { BalanceMember } from "@/lib/balances";
+import { ArrowRight, CircleDollarSign, LoaderCircle } from "lucide-react";
 
 type AddExpenseFormProps = {
   members: BalanceMember[];
@@ -14,18 +15,18 @@ export function AddExpenseForm({ members, currentUserId }: AddExpenseFormProps) 
   const [state, formAction, pending] = useActionState(addExpense, initialExpenseActionState);
 
   return (
-    <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-      <p className="text-sm font-semibold text-emerald-800">NEW ENTRY</p>
-      <h2 className="mt-2 text-xl font-semibold text-zinc-950">Add an expense</h2>
-      <p className="mt-2 text-sm leading-6 text-zinc-600">
+    <section className="rounded-[1.75rem] border border-[#e7e9e1] bg-white p-6 shadow-[0_15px_45px_-35px_rgba(18,57,39,.36)] sm:p-8">
+      <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#84947e]"><CircleDollarSign size={14}/> ADD SOMETHING SHARED</p>
+      <h2 className="mt-2 text-xl font-semibold tracking-[-.025em] text-[#1b3427]">Add an expense</h2>
+      <p className="mt-2 text-sm leading-6 text-[#758279]">
         Record the purchase and who paid. The balance is split equally across household members.
       </p>
 
       <form action={formAction} className="mt-6 space-y-4">
-        <label className="block space-y-2 text-sm font-medium text-zinc-800">
+        <label className="block space-y-2 text-sm font-semibold text-[#344b3f]">
           Description
           <input
-            className="w-full rounded-xl border border-zinc-300 px-4 py-3 text-base outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+            className="w-full rounded-xl border border-[#dce4dd] bg-[#fbfcfa] px-4 py-3 text-[15px] font-normal text-[#172a22] outline-none transition placeholder:text-[#a0aaa3] hover:border-[#b6c7ba] focus:border-[#548367] focus:bg-white focus:ring-4 focus:ring-[#e7efe8]"
             name="title"
             type="text"
             placeholder="Groceries, electricity bill…"
@@ -34,12 +35,12 @@ export function AddExpenseForm({ members, currentUserId }: AddExpenseFormProps) 
           />
         </label>
 
-        <label className="block space-y-2 text-sm font-medium text-zinc-800">
+        <label className="block space-y-2 text-sm font-semibold text-[#344b3f]">
           Amount (USD)
           <div className="relative">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500">$</span>
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#829087]">$</span>
             <input
-              className="w-full rounded-xl border border-zinc-300 py-3 pl-8 pr-4 text-base outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-[#dce4dd] bg-[#fbfcfa] py-3 pl-8 pr-4 text-[15px] font-normal text-[#172a22] outline-none transition placeholder:text-[#a0aaa3] hover:border-[#b6c7ba] focus:border-[#548367] focus:bg-white focus:ring-4 focus:ring-[#e7efe8]"
               name="amount"
               type="number"
               inputMode="decimal"
@@ -52,10 +53,10 @@ export function AddExpenseForm({ members, currentUserId }: AddExpenseFormProps) 
           </div>
         </label>
 
-        <label className="block space-y-2 text-sm font-medium text-zinc-800">
+        <label className="block space-y-2 text-sm font-semibold text-[#344b3f]">
           Paid by
           <select
-            className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+            className="w-full rounded-xl border border-[#dce4dd] bg-[#fbfcfa] px-4 py-3 text-[15px] font-normal text-[#172a22] outline-none transition hover:border-[#b6c7ba] focus:border-[#548367] focus:bg-white focus:ring-4 focus:ring-[#e7efe8]"
             name="paidByUserId"
             defaultValue={currentUserId}
             required
@@ -69,22 +70,22 @@ export function AddExpenseForm({ members, currentUserId }: AddExpenseFormProps) 
         </label>
 
         {state.error && (
-          <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+          <p className="rounded-xl border border-[#f4d5d0] bg-[#fff6f3] px-4 py-3 text-sm text-[#a3483d]" role="alert">
             {state.error}
           </p>
         )}
         {state.success && (
-          <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+          <p className="rounded-xl border border-[#d8e7d3] bg-[#f1f7ee] px-4 py-3 text-sm text-[#52764e]" role="status">
             {state.success}
           </p>
         )}
 
         <button
-          className="w-full rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60"
+          className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#214b38] px-4 py-3 font-semibold text-white transition hover:bg-[#173d30] disabled:cursor-wait disabled:opacity-60"
           type="submit"
           disabled={pending || members.length === 0}
         >
-          {pending ? "Saving expense…" : "Add expense"}
+          {pending ? <><LoaderCircle size={17} className="animate-spin"/> Saving expense…</> : <>Add expense <ArrowRight size={17}/></>}
         </button>
       </form>
     </section>

@@ -3,6 +3,7 @@
 import { useActionState, type FormEvent } from "react";
 import { settleExpenses } from "@/actions/expenses";
 import { initialExpenseActionState } from "@/lib/expense-action-state";
+import { Check, LoaderCircle } from "lucide-react";
 
 type SettleAllButtonProps = {
   unsettledCount: number;
@@ -25,15 +26,15 @@ export function SettleAllButton({ unsettledCount }: SettleAllButtonProps) {
     <div className="mt-5">
       <form action={formAction} onSubmit={confirmSettlement}>
         <button
-          className="rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#214b38] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#173d30] disabled:cursor-not-allowed disabled:opacity-45"
           type="submit"
           disabled={pending || unsettledCount === 0}
         >
-          {pending ? "Settling expenses…" : "Settle All Balances"}
+          {pending ? <><LoaderCircle size={16} className="animate-spin"/> Settling expenses…</> : <><Check size={16}/> Settle all balances</>}
         </button>
       </form>
-      {state.error && <p className="mt-3 text-sm text-rose-700" role="alert">{state.error}</p>}
-      {state.success && <p className="mt-3 text-sm text-emerald-800" role="status">{state.success}</p>}
+      {state.error && <p className="mt-3 text-sm text-[#a3483d]" role="alert">{state.error}</p>}
+      {state.success && <p className="mt-3 text-sm text-[#52764e]" role="status">{state.success}</p>}
     </div>
   );
 }
