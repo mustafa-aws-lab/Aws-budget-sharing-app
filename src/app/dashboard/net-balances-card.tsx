@@ -57,6 +57,7 @@ export function NetBalancesCard({ debts, unsettledCount, currentUserId, owner, e
       )}
 
       <SettlementControls debts={debts} expenses={expenses} pendingRequest={pendingRequest} currentUserId={currentUserId} owner={owner} currency={currency}/>
+      {debts.some((debt) => debt.fromUser.id === currentUserId) && <p className="mt-4 rounded-xl bg-[#fff2dc] p-3 text-sm text-[#805019]">Reminder · You have an outstanding balance. Review the amounts above when you are ready to settle.</p>}
     </section>
   );
 }

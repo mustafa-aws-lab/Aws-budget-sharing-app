@@ -6,7 +6,7 @@ HOMEFOLIO is a shared household dashboard for expenses, settlements and recurrin
 
 Create an account, then create a household or join one with its six-character invite code. The household owner can regenerate the code. Members can record expenses, choose who shares each expense, and manage chores. Amounts are stored as integer minor units. The household currency can be USD or PKR. Changing it changes the displayed currency and does not convert amounts.
 
-The dashboard calculates net balances from unsettled expenses and earlier recorded payments. Members can send one settlement request at a time. The owner approves or rejects it, and the requester can cancel it. An owner can settle immediately. Approval marks only the expenses captured in the request as settled. Changed expenses require a new request. History retains the requester, decision, date and expense details. Older payment records remain visible.
+The dashboard calculates net balances from unsettled expenses and earlier recorded payments. Members can send one settlement request at a time. Each person involved acknowledges the request before the owner approves it. The owner can reject it, and the requester can cancel it. Approval marks only the expenses captured in the request as settled. Changed expenses require a new request. Receipts retain the requester, acknowledgments, decision, date and expense details. Approved receipts can be removed from an individual’s visible history and restored. Older payment records remain visible.
 
 The creator or owner can edit and delete an unsettled expense. Settled expenses cannot be edited or deleted. Chores can be one-time or weekly. Completing a weekly chore advances its due date seven days and rotates the assignee.
 

@@ -16,6 +16,7 @@ import { SettlementHistory } from "@/app/dashboard/settlement-history";
 import { InviteCodeControls } from "@/app/dashboard/invite-code-controls";
 import { CreateChoreForm } from "@/app/dashboard/create-chore-form";
 import { CurrencySetting } from "@/app/dashboard/currency-setting";
+import { MonthlySummary } from "@/app/dashboard/monthly-summary";
 
 async function getDashboardContext() {
   try {
@@ -44,7 +45,7 @@ async function DashboardContent(): Promise<ReactNode> {
     prisma.expense.findMany({
       where: { householdId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: { paidBy: { select: { name: true } }, participants: true,
+      include: { paidBy: { select: { name: true } }, participants: true, dismissals: { where: { userId }, select: { userId: true } },
         settlementLinks: { where: { request: { status: "APPROVED" } }, include: { request: { include: { decidedBy: { select: { name: true } } } } } } },
     }),
     prisma.chore.findMany({
@@ -59,7 +60,9 @@ async function DashboardContent(): Promise<ReactNode> {
     }),
     prisma.settlementRequest.findMany({
       where: { householdId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: { requestedBy: { select: { name: true } }, decidedBy: { select: { name: true } }, expenses: true },
+      include: { requestedBy: { select: { name: true } }, decidedBy: { select: { name: true } }, expenses: true,
+        acknowledgements: { include: { user: { select: { name: true } } } },
+        dismissals: { where: { userId }, select: { userId: true } } },
     }),
   ]);
 
@@ -113,9 +116,10 @@ async function DashboardContent(): Promise<ReactNode> {
         <section id="expenses" className="scroll-mt-24 pt-12">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#53665a]">MONEY, MADE SIMPLE</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Shared expenses</h2></div><span className="inline-flex items-center gap-1 text-xs font-medium text-[#53665a]">Everyone stays in the loop <ArrowUpRight size={14}/></span></div>
           <div className="grid items-start gap-5 lg:grid-cols-[1.05fr_.95fr]"><NetBalancesCard debts={debts} unsettledCount={unsettledExpenses.length} currentUserId={userId} owner={membership.role === "OWNER"} currency={household.currency} expenses={unsettledExpenses} pendingRequest={requests.find((request) => request.status === "PENDING") ?? null}/><AddExpenseForm members={balanceMembers} currentUserId={userId} currency={household.currency}/></div>
-          <div className="mt-5"><SettlementRequestHistory requests={requests} currency={household.currency}/></div>
+          <div className="mt-5"><SettlementRequestHistory requests={requests} currency={household.currency} members={balanceMembers}/></div>
           {payments.length > 0 && <div className="mt-5"><SettlementHistory payments={payments} currency={household.currency}/></div>}
           <div className="mt-5"><ExpenseLedger expenses={expenses} currentUserId={userId} owner={membership.role === "OWNER"} members={balanceMembers} currency={household.currency}/></div>
+          <div className="mt-5"><MonthlySummary expenses={expenses} currency={household.currency}/></div>
           {membership.role === "OWNER" && <div className="mt-5"><CurrencySetting currency={household.currency}/></div>}
         </section>
 

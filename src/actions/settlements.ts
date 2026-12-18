@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import type { ExpenseActionState } from "@/lib/expense-action-state";
 import { splitSignature } from "@/lib/expense-split";
 import { matchingSettlementIds } from "@/lib/settlement-snapshot";
+import { everyoneAcknowledged } from "@/lib/settlement-acknowledgements";
 
 const decisionSchema = z.object({ requestId: z.string().min(1), note: z.string().trim().max(300).optional() });
 const failure = (error: string): ExpenseActionState => ({ error, success: null });
@@ -21,9 +22,10 @@ async function membership() {
 async function approveSnapshot(tx: Prisma.TransactionClient, requestId: string, householdId: string, userId: string) {
   const request = await tx.settlementRequest.findFirst({
     where: { id: requestId, householdId, status: "PENDING" },
-    include: { expenses: { include: { expense: { include: { participants: true } } } } },
+    include: { expenses: { include: { expense: { include: { participants: true } } } }, acknowledgements: true },
   });
   if (!request) return "This request has already been decided.";
+  if (!everyoneAcknowledged(request.acknowledgements)) return "Wait for everyone involved to acknowledge this settlement.";
   const ids = matchingSettlementIds(request.status, request.expenses);
   if (!ids) {
     return "An included expense changed. Cancel or reject this request and create a new one.";
@@ -53,18 +55,56 @@ export async function requestSettlement(_state: ExpenseActionState, data: FormDa
       const totalCents = expenses.reduce((sum, item) => sum + item.amountCents, 0);
       if (totalCents > 2_147_483_647) return "This settlement exceeds the supported amount.";
       const payments = await tx.payment.findMany({ where: { householdId: member.householdId,
-        settlementLinks: { none: { request: { status: "APPROVED" } } } }, select: { id: true } });
+        settlementLinks: { none: { request: { status: "APPROVED" } } } }, select: { id: true, fromUserId: true, toUserId: true } });
+      const people = new Set([member.userId, ...expenses.flatMap((item) => [item.paidByUserId, ...item.participants.map((share) => share.userId)]),
+        ...payments.flatMap((item) => [item.fromUserId, item.toUserId])]);
       const request = await tx.settlementRequest.create({ data: {
         householdId: member.householdId, requestedByUserId: member.userId, totalCents,
         expenses: { create: expenses.map((item) => ({ expenseId: item.id, title: item.title, amountCents: item.amountCents, paidByUserId: item.paidByUserId, splitSignature: splitSignature(item.participants) })) },
         payments: { create: payments.map((item) => ({ paymentId: item.id })) },
+        acknowledgements: { create: [...people].map((userId) => ({ userId, acknowledgedAt: userId === member.userId ? new Date() : null })) },
       } });
-      return member.role === "OWNER" ? await approveSnapshot(tx, request.id, member.householdId, member.userId) : null;
+      return member.role === "OWNER" && people.size === 1 ? await approveSnapshot(tx, request.id, member.householdId, member.userId) : null;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (error) return failure(error);
     revalidatePath("/dashboard");
-    return success(member.role === "OWNER" ? "Settlement approved." : "Settlement request sent.");
+    return success("Settlement submitted.");
   } catch { return failure("The settlement changed while you were submitting. Refresh and try again."); }
+}
+
+export async function acknowledgeSettlement(_state: ExpenseActionState, data: FormData): Promise<ExpenseActionState> {
+  const member = await membership();
+  if (!member) return failure("Sign in and join a household first.");
+  const id = z.string().min(1).safeParse(data.get("requestId"));
+  if (!id.success) return failure("Choose a settlement.");
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const request = await tx.settlementRequest.findFirst({ where: { id: id.data, householdId: member.householdId, status: "PENDING" } });
+      if (!request) return false;
+      const updated = await tx.settlementAcknowledgement.updateMany({ where: { requestId: request.id, userId: member.userId, acknowledgedAt: null }, data: { acknowledgedAt: new Date() } });
+      return updated.count === 1;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (!result) return failure("This acknowledgment is no longer available.");
+    revalidatePath("/dashboard");
+    return success("Settlement acknowledged.");
+  } catch { return failure("The settlement changed. Refresh and try again."); }
+}
+
+export async function setSettlementVisibility(_state: ExpenseActionState, data: FormData): Promise<ExpenseActionState> {
+  const member = await membership();
+  if (!member) return failure("Sign in and join a household first.");
+  const parsed = z.object({ id: z.string().min(1), visibility: z.enum(["hide", "restore"]) })
+    .safeParse({ id: data.get("requestId"), visibility: data.get("visibility") });
+  if (!parsed.success) return failure("Choose a settlement.");
+  try {
+    const request = await prisma.settlementRequest.findFirst({ where: { id: parsed.data.id, householdId: member.householdId, status: "APPROVED" } });
+    if (!request) return failure("This settled entry is unavailable.");
+    const key = { requestId: request.id, userId: member.userId };
+    if (parsed.data.visibility === "hide") await prisma.settlementDismissal.upsert({ where: { requestId_userId: key }, create: key, update: {} });
+    else await prisma.settlementDismissal.deleteMany({ where: key });
+    revalidatePath("/dashboard");
+    return success(parsed.data.visibility === "hide" ? "Removed from your history." : "Restored to your history.");
+  } catch { return failure("Could not update your history. Try again."); }
 }
 
 export async function decideSettlement(_state: ExpenseActionState, data: FormData): Promise<ExpenseActionState> {

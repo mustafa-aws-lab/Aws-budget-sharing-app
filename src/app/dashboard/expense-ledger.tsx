@@ -5,10 +5,11 @@ import { formatCurrencyFromCents, type Currency } from "@/lib/currency";
 import type { BalanceMember } from "@/lib/balances";
 import { DeleteExpenseButton } from "@/app/dashboard/delete-expense-button";
 import { ExpenseEditor } from "@/app/dashboard/expense-editor";
+import { SettledExpenseVisibilityButton } from "@/app/dashboard/settled-expense-visibility";
 
 export type LedgerExpense = { id: string; title: string; amountCents: number; isSettled: boolean; createdAt: Date;
   paidByUserId: string; createdByUserId: string; paidBy: { name: string }; participants: { userId: string }[];
-  settlementLinks: { request: { decidedAt: Date | null; decidedBy: { name: string } | null } }[] };
+  dismissals: { userId: string }[]; settlementLinks: { request: { decidedAt: Date | null; decidedBy: { name: string } | null } }[] };
 const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 type Filter = "all" | "open" | "settled";
 
@@ -19,13 +20,16 @@ export function ExpenseLedger({ expenses, currentUserId, owner, members, currenc
   const [payer, setPayer] = useState("");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(20);
-  const filtered = expenses.filter((item) => (filter === "all" || item.isSettled === (filter === "settled")) &&
+  const [showRemoved, setShowRemoved] = useState(false);
+  const removedCount = expenses.filter((item) => item.dismissals.length > 0).length;
+  const filtered = expenses.filter((item) => (showRemoved || !item.dismissals.length) && (filter === "all" || item.isSettled === (filter === "settled")) &&
     (!payer || item.paidByUserId === payer) && item.title.toLowerCase().includes(search.trim().toLowerCase()));
   function reset() { setLimit(20); }
   return <section className="overflow-hidden rounded-[1.75rem] border border-[#dce4dd] bg-white shadow-sm">
     <header className="border-b border-[#e4e9e1] px-5 py-5 sm:px-8">
       <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.15em] text-[#536b58]"><ReceiptText size={15}/> Recent activity</p>
       <h2 className="mt-1 text-2xl font-semibold text-[#1b3427]">Expense ledger</h2>
+      {removedCount > 0 && <button type="button" aria-pressed={showRemoved} onClick={() => { setShowRemoved(!showRemoved); reset(); }} className="mt-2 text-sm font-semibold text-[#315f49] underline">{showRemoved ? "Hide removed expenses" : `Show removed expenses (${removedCount})`}</button>}
       <div className="mt-4 flex flex-wrap gap-3">
         <div className="flex rounded-xl bg-[#eef2e9] p-1" aria-label="Expense status">{([['all', 'All'], ['open', 'Unsettled'], ['settled', 'Settled']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => { setFilter(value); reset(); }} className={`rounded-lg px-3 py-2 text-sm font-semibold ${filter === value ? "bg-white text-[#214b38] shadow-sm" : "text-[#53665a]"}`}>{label}</button>)}</div>
         <label className="sr-only" htmlFor="ledger-payer">Filter by payer</label><select id="ledger-payer" value={payer} onChange={(event) => { setPayer(event.target.value); reset(); }} className="min-w-0 rounded-xl border border-[#cbd8ce] bg-white px-3 py-2 text-sm"><option value="">All payers</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
@@ -42,6 +46,7 @@ export function ExpenseLedger({ expenses, currentUserId, owner, members, currenc
             <div className="text-right"><p className="text-lg font-semibold text-[#1b3427]">{formatCurrencyFromCents(expense.amountCents, currency)}</p><span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${expense.isSettled ? "bg-[#e3f0dc] text-[#36583b]" : "bg-[#fff0d5] text-[#805019]"}`}>{expense.isSettled ? "Settled" : "Unsettled"}</span></div>
           </div>
           {expense.isSettled && decision?.request.decidedAt && <p className="mt-2 text-sm text-[#53665a]">Settled by {decision.request.decidedBy?.name} on {date.format(decision.request.decidedAt)}</p>}
+          {expense.isSettled && <div className="mt-2"><SettledExpenseVisibilityButton id={expense.id} hidden={expense.dismissals.length > 0}/></div>}
           {editable && <div className="mt-2 flex flex-wrap items-start gap-4"><ExpenseEditor expense={expense} members={members} currency={currency}/><DeleteExpenseButton id={expense.id}/></div>}
         </li>;
       })}</ul>}

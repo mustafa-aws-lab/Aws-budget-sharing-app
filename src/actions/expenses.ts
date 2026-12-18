@@ -120,3 +120,20 @@ export async function deleteExpense(_previousState: ExpenseActionState, formData
   revalidatePath("/dashboard");
   return { error: null, success: "Expense removed." };
 }
+
+export async function setSettledExpenseVisibility(_state: ExpenseActionState, data: FormData): Promise<ExpenseActionState> {
+  const member = await getMembership();
+  if (!member) return { error: "Sign in and join a household first.", success: null };
+  const parsed = z.object({ id: z.string().min(1), visibility: z.enum(["hide", "restore"]) })
+    .safeParse({ id: data.get("expenseId"), visibility: data.get("visibility") });
+  if (!parsed.success) return { error: "Choose a settled expense.", success: null };
+  try {
+    const expense = await prisma.expense.findFirst({ where: { id: parsed.data.id, householdId: member.householdId, isSettled: true }, select: { id: true } });
+    if (!expense) return { error: "This settled expense is unavailable.", success: null };
+    const key = { expenseId: expense.id, userId: member.userId };
+    if (parsed.data.visibility === "hide") await prisma.settledExpenseDismissal.upsert({ where: { expenseId_userId: key }, create: key, update: {} });
+    else await prisma.settledExpenseDismissal.deleteMany({ where: key });
+    revalidatePath("/dashboard");
+    return { error: null, success: parsed.data.visibility === "hide" ? "Expense removed from your ledger view." : "Expense restored to your ledger view." };
+  } catch { return { error: "Could not update the ledger view. Try again.", success: null }; }
+}

@@ -47,6 +47,9 @@ model User {
   requestedSettlements SettlementRequest[] @relation("SettlementRequester")
   decidedSettlements SettlementRequest[] @relation("SettlementDecider")
   expenseShares ExpenseParticipant[]
+  settlementAcknowledgements SettlementAcknowledgement[]
+  settlementDismissals SettlementDismissal[]
+  expenseDismissals SettledExpenseDismissal[]
 }
 
 model Household {
@@ -89,6 +92,7 @@ model Expense {
   createdBy    User      @relation("ExpenseCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   settlementLinks SettlementExpense[]
   participants ExpenseParticipant[]
+  dismissals SettledExpenseDismissal[]
 
   @@index([householdId, createdAt])
   @@index([paidByUserId])
@@ -101,6 +105,16 @@ model ExpenseParticipant {
   shareCents Int
   expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([expenseId, userId])
+  @@index([userId])
+}
+
+model SettledExpenseDismissal {
+  expenseId String
+  userId String
+  dismissedAt DateTime @default(now())
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([expenseId, userId])
   @@index([userId])
 }
@@ -157,7 +171,29 @@ model SettlementRequest {
   decidedBy         User? @relation("SettlementDecider", fields: [decidedByUserId], references: [id], onDelete: Restrict)
   expenses          SettlementExpense[]
   payments          SettlementRequestPayment[]
+  acknowledgements  SettlementAcknowledgement[]
+  dismissals        SettlementDismissal[]
   @@index([householdId, createdAt])
+}
+
+model SettlementAcknowledgement {
+  requestId String
+  userId String
+  acknowledgedAt DateTime?
+  request SettlementRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([requestId, userId])
+  @@index([userId])
+}
+
+model SettlementDismissal {
+  requestId String
+  userId String
+  dismissedAt DateTime @default(now())
+  request SettlementRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([requestId, userId])
+  @@index([userId])
 }
 
 model SettlementExpense {
