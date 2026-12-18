@@ -1,10 +1,11 @@
-const usdFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
+export type Currency = "USD" | "PKR";
+const formatters = {
+  USD: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }),
+  PKR: new Intl.NumberFormat("en-US", { style: "currency", currency: "PKR" }),
+};
 
-export function formatCurrencyFromCents(amountCents: number) {
-  return usdFormatter.format(amountCents / 100);
+export function formatCurrencyFromCents(amountCents: number, currency: Currency = "USD") {
+  return formatters[currency].format(amountCents / 100);
 }
 
 export function dollarsToCents(value: string): number | null {

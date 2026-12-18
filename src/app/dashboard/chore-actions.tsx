@@ -4,6 +4,7 @@ import { useActionState, type FormEvent } from "react";
 import { completeChore, deleteChore } from "@/actions/chores";
 import { initialChoreActionState } from "@/lib/chore-action-state";
 import { Check, LoaderCircle, Trash2 } from "lucide-react";
+import { ActionToast } from "@/app/dashboard/action-toast";
 
 type ChoreActionsProps = {
   choreId: string;
@@ -53,11 +54,8 @@ export function ChoreActions({ choreId, frequency, canDelete }: ChoreActionsProp
           {completeState.error ?? deleteState.error}
         </p>
       )}
-      {(completeState.success || deleteState.success) && (
-        <p className="basis-full text-xs text-[#52764e]" role="status">
-          {completeState.success ?? deleteState.success}
-        </p>
-      )}
+      <ActionToast message={completeState.success} eventKey={completeState}/>
+      <ActionToast message={deleteState.success} eventKey={deleteState}/>
     </div>
   );
 }

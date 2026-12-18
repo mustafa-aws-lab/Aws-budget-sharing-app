@@ -18,6 +18,18 @@ enum ChoreFrequency {
   WEEKLY
 }
 
+enum SettlementStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum HouseholdCurrency {
+  USD
+  PKR
+}
+
 model User {
   id           String            @id @default(cuid())
   name         String
@@ -32,6 +44,9 @@ model User {
   recordedPayments Payment[] @relation("PaymentRecorder")
   sentPayments Payment[] @relation("PaymentSender")
   receivedPayments Payment[] @relation("PaymentRecipient")
+  requestedSettlements SettlementRequest[] @relation("SettlementRequester")
+  decidedSettlements SettlementRequest[] @relation("SettlementDecider")
+  expenseShares ExpenseParticipant[]
 }
 
 model Household {
@@ -43,6 +58,8 @@ model Household {
   expenses  Expense[]
   chores    Chore[]
   payments  Payment[]
+  settlementRequests SettlementRequest[]
+  currency HouseholdCurrency @default(USD)
 }
 
 model HouseholdMember {
@@ -70,10 +87,22 @@ model Expense {
   household    Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
   paidBy       User      @relation(fields: [paidByUserId], references: [id], onDelete: Restrict)
   createdBy    User      @relation("ExpenseCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  settlementLinks SettlementExpense[]
+  participants ExpenseParticipant[]
 
   @@index([householdId, createdAt])
   @@index([paidByUserId])
   @@index([createdByUserId])
+}
+
+model ExpenseParticipant {
+  expenseId String
+  userId String
+  shareCents Int
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([expenseId, userId])
+  @@index([userId])
 }
 
 model Chore {
@@ -107,9 +136,51 @@ model Payment {
   fromUser        User @relation("PaymentSender", fields: [fromUserId], references: [id], onDelete: Restrict)
   toUser          User @relation("PaymentRecipient", fields: [toUserId], references: [id], onDelete: Restrict)
   recordedBy      User @relation("PaymentRecorder", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  settlementLinks SettlementRequestPayment[]
 
   @@index([householdId, createdAt])
   @@index([fromUserId, toUserId])
+}
+
+model SettlementRequest {
+  id                String           @id @default(cuid())
+  householdId       String
+  requestedByUserId String
+  status            SettlementStatus @default(PENDING)
+  totalCents        Int
+  createdAt         DateTime         @default(now())
+  decidedByUserId   String?
+  decidedAt         DateTime?
+  rejectionNote     String?
+  household         Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  requestedBy       User @relation("SettlementRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  decidedBy         User? @relation("SettlementDecider", fields: [decidedByUserId], references: [id], onDelete: Restrict)
+  expenses          SettlementExpense[]
+  payments          SettlementRequestPayment[]
+  @@index([householdId, createdAt])
+}
+
+model SettlementExpense {
+  id String @id @default(cuid())
+  requestId String
+  expenseId String?
+  title String
+  amountCents Int
+  paidByUserId String
+  splitSignature String?
+  request SettlementRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  expense Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  @@unique([requestId, expenseId])
+  @@index([expenseId])
+}
+
+model SettlementRequestPayment {
+  requestId String
+  paymentId String
+  request SettlementRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  @@id([requestId, paymentId])
+  @@index([paymentId])
 }
 
 model RateLimitBucket {

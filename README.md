@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HOMEFOLIO
 
-## Getting Started
+HOMEFOLIO is a shared household dashboard for expenses, settlements and recurring chores. It uses Next.js 16, React 19, TypeScript, Prisma, PostgreSQL, Auth.js, Tailwind CSS and Lucide.
 
-First, run the development server:
+## How it works
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Create an account, then create a household or join one with its six-character invite code. The household owner can regenerate the code. Members can record expenses, choose who shares each expense, and manage chores. Amounts are stored as integer minor units. The household currency can be USD or PKR. Changing it changes the displayed currency and does not convert amounts.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The dashboard calculates net balances from unsettled expenses and earlier recorded payments. Members can send one settlement request at a time. The owner approves or rejects it, and the requester can cancel it. An owner can settle immediately. Approval marks only the expenses captured in the request as settled. Changed expenses require a new request. History retains the requester, decision, date and expense details. Older payment records remain visible.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The creator or owner can edit and delete an unsettled expense. Settled expenses cannot be edited or deleted. Chores can be one-time or weekly. Completing a weekly chore advances its due date seven days and rotates the assignee.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Local setup
 
-## Learn More
+1. Install Node.js and PostgreSQL. Create a local database.
+2. Copy `.env.example` to `.env` and supply local database values.
+3. Run `npm ci`.
+4. Run `npx prisma migrate deploy` against the local database.
+5. Run `npm run dev` and open `http://localhost:3000`.
 
-To learn more about Next.js, take a look at the following resources:
+The environment variables are listed in `.env.example`. `DATABASE_URL` is the application connection. `DIRECT_URL` is the direct PostgreSQL connection for migrations and backups. `AUTH_SECRET` and `AUTH_URL` are used by Auth.js. `POSTGRES_PASSWORD` is used by the local Compose configuration when applicable.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Commands
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run Vitest |
+| `npm run build` | Generate Prisma Client and build Next.js |
+| `npm start` | Start the production build |
 
-## Deploy on Vercel
+Builds do not apply migrations. Run migrations separately against the intended database. The migration for expense splits snapshots current household members for existing expenses. Existing settlement and payment history is retained.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Manual walkthrough
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Register account A, create a household and copy its invite code.
+2. Register account B in another browser session and join using the code.
+3. Add an expense with both members selected. Check the balances and ledger.
+4. From B, choose Settle up and send a request. Confirm A sees the pending request and B sees the waiting message.
+5. Approve from A. Check that the included expenses are settled and appear in history. Add an expense after a request and confirm it remains unsettled after approval.
+6. Try rejection and requester cancellation on separate requests. Try editing an unsettled expense and filtering the ledger.
+7. Create a weekly chore and complete it to see the next assignee and due date.
+
+## EC2 deployment script
+
+`scripts/deploy-ec2.sh` is prepared for a checkout managed by PM2. It pulls the current branch, installs dependencies, writes a PostgreSQL custom-format backup, applies migrations, builds and restarts the named PM2 application. It requires `git`, Node.js, npm, `pg_dump` and PM2. Set `DIRECT_URL` in the script environment. `BACKUP_DIR` defaults to `../homefolio-backups` and `PM2_APP` defaults to `homefolio`. The application also needs its normal environment variables.
+
+The script has not been run. Check the target branch, database connection and backup location before using it. Keep backups outside the repository.

@@ -5,6 +5,7 @@ import { createChore } from "@/actions/chores";
 import { initialChoreActionState } from "@/lib/chore-action-state";
 import type { BalanceMember } from "@/lib/balances";
 import { ArrowRight, CalendarCheck, LoaderCircle } from "lucide-react";
+import { ActionToast } from "@/app/dashboard/action-toast";
 
 type CreateChoreFormProps = {
   members: BalanceMember[];
@@ -16,9 +17,9 @@ export function CreateChoreForm({ members, currentUserId }: CreateChoreFormProps
 
   return (
     <section className="rounded-[1.75rem] border border-[#e7e9e1] bg-white p-6 shadow-[0_15px_45px_-35px_rgba(18,57,39,.36)] sm:p-8">
-      <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#a48662]"><CalendarCheck size={14}/> KEEP THE RHYTHM GOING</p>
+      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-[#a48662]"><CalendarCheck size={14}/> KEEP THE RHYTHM GOING</p>
       <h2 className="mt-2 text-xl font-semibold tracking-[-.025em] text-[#1b3427]">Create a chore</h2>
-      <p className="mt-2 text-sm leading-6 text-[#758279]">
+      <p className="mt-2 text-sm leading-6 text-[#53665a]">
         Add a one-time task or set a weekly routine for your household.
       </p>
 
@@ -81,11 +82,7 @@ export function CreateChoreForm({ members, currentUserId }: CreateChoreFormProps
             {state.error}
           </p>
         )}
-        {state.success && (
-          <p className="rounded-xl border border-[#d8e7d3] bg-[#f1f7ee] px-4 py-3 text-sm text-[#52764e]" role="status">
-            {state.success}
-          </p>
-        )}
+        <ActionToast message={state.success} eventKey={state}/>
 
         <button
           className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#214b38] px-4 py-3 font-semibold text-white transition hover:bg-[#173d30] disabled:cursor-wait disabled:opacity-60"

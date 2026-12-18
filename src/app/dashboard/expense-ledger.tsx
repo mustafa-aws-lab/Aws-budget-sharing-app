@@ -1,86 +1,50 @@
-import { formatCurrencyFromCents } from "@/lib/currency";
+"use client";
+import { useState } from "react";
 import { ReceiptText } from "lucide-react";
+import { formatCurrencyFromCents, type Currency } from "@/lib/currency";
+import type { BalanceMember } from "@/lib/balances";
 import { DeleteExpenseButton } from "@/app/dashboard/delete-expense-button";
+import { ExpenseEditor } from "@/app/dashboard/expense-editor";
 
-export type LedgerExpense = {
-  id: string;
-  title: string;
-  amountCents: number;
-  isSettled: boolean;
-  createdAt: Date;
-  paidBy: {
-    name: string;
-  };
-  createdByUserId: string;
-};
+export type LedgerExpense = { id: string; title: string; amountCents: number; isSettled: boolean; createdAt: Date;
+  paidByUserId: string; createdByUserId: string; paidBy: { name: string }; participants: { userId: string }[];
+  settlementLinks: { request: { decidedAt: Date | null; decidedBy: { name: string } | null } }[] };
+const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+type Filter = "all" | "open" | "settled";
 
-type ExpenseLedgerProps = {
-  expenses: LedgerExpense[];
-  currentUserId: string;
-};
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-
-export function ExpenseLedger({ expenses, currentUserId }: ExpenseLedgerProps) {
-  return (
-    <section className="overflow-hidden rounded-[1.75rem] border border-[#e7e9e1] bg-white shadow-[0_15px_45px_-35px_rgba(18,57,39,.36)]">
-      <div className="border-b border-[#edf0e9] px-6 py-5 sm:px-8">
-        <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#84947e]"><ReceiptText size={14}/> RECENT ACTIVITY</p>
-        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xl font-semibold tracking-[-.025em] text-[#1b3427]">Expense ledger</h2>
-          <p className="text-xs text-[#8a968e]">Newest entries first</p>
-        </div>
+export function ExpenseLedger({ expenses, currentUserId, owner, members, currency }: {
+  expenses: LedgerExpense[]; currentUserId: string; owner: boolean; members: BalanceMember[]; currency: Currency;
+}) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const [payer, setPayer] = useState("");
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(20);
+  const filtered = expenses.filter((item) => (filter === "all" || item.isSettled === (filter === "settled")) &&
+    (!payer || item.paidByUserId === payer) && item.title.toLowerCase().includes(search.trim().toLowerCase()));
+  function reset() { setLimit(20); }
+  return <section className="overflow-hidden rounded-[1.75rem] border border-[#dce4dd] bg-white shadow-sm">
+    <header className="border-b border-[#e4e9e1] px-5 py-5 sm:px-8">
+      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.15em] text-[#536b58]"><ReceiptText size={15}/> Recent activity</p>
+      <h2 className="mt-1 text-2xl font-semibold text-[#1b3427]">Expense ledger</h2>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <div className="flex rounded-xl bg-[#eef2e9] p-1" aria-label="Expense status">{([['all', 'All'], ['open', 'Unsettled'], ['settled', 'Settled']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => { setFilter(value); reset(); }} className={`rounded-lg px-3 py-2 text-sm font-semibold ${filter === value ? "bg-white text-[#214b38] shadow-sm" : "text-[#53665a]"}`}>{label}</button>)}</div>
+        <label className="sr-only" htmlFor="ledger-payer">Filter by payer</label><select id="ledger-payer" value={payer} onChange={(event) => { setPayer(event.target.value); reset(); }} className="min-w-0 rounded-xl border border-[#cbd8ce] bg-white px-3 py-2 text-sm"><option value="">All payers</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
+        <label className="sr-only" htmlFor="ledger-search">Search expenses</label><input id="ledger-search" type="search" placeholder="Search expenses" value={search} onChange={(event) => { setSearch(event.target.value); reset(); }} className="min-w-0 flex-1 rounded-xl border border-[#cbd8ce] px-3 py-2 text-sm"/>
       </div>
-
-      {expenses.length === 0 ? (
-        <p className="px-6 py-12 text-center text-sm text-[#829087] sm:px-8">
-          No expenses yet. Add the first one above to start your shared ledger.
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-[#f8f9f6] text-[10px] uppercase tracking-[.14em] text-[#86938a]">
-              <tr>
-                <th className="px-6 py-3 font-semibold sm:px-8">Expense</th>
-                <th className="px-6 py-3 font-semibold">Paid by</th>
-                <th className="px-6 py-3 text-right font-semibold">Amount</th>
-                <th className="px-6 py-3 font-semibold">Date</th>
-                <th className="px-6 py-3 font-semibold sm:pr-8">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {expenses.map((expense) => (
-                <tr key={expense.id} className="transition hover:bg-[#fbfcf9]">
-                  <td className="px-6 py-4 font-semibold text-[#273d30] sm:px-8">{expense.title}</td>
-                  <td className="px-6 py-4 text-[#748078]">{expense.paidBy.name}</td>
-                  <td className="px-6 py-4 text-right font-semibold tabular-nums text-[#273d30]">
-                    {formatCurrencyFromCents(expense.amountCents)}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-[#748078]">
-                    {dateFormatter.format(expense.createdAt)}
-                  </td>
-                  <td className="px-6 py-4 sm:pr-8">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        expense.isSettled
-                          ? "bg-[#eaf3e7] text-[#52764e]"
-                          : "bg-[#fff2dc] text-[#9a672c]"
-                      }`}
-                    >
-                      {expense.isSettled ? "Settled" : "Unsettled"}
-                    </span>
-                    {expense.createdByUserId === currentUserId && <div className="mt-1"><DeleteExpenseButton id={expense.id}/></div>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
+    </header>
+    {!filtered.length ? <p className="px-5 py-10 text-center text-base text-[#53665a]">{expenses.length ? "No expenses match these filters." : "No expenses yet. Add your first shared expense above."}</p> :
+      <ul className="space-y-3 p-4 sm:space-y-0 sm:divide-y sm:divide-[#e4e9e1] sm:p-0">{filtered.slice(0, limit).map((expense) => {
+        const decision = expense.settlementLinks.find((link) => link.request.decidedAt && link.request.decidedBy);
+        const editable = !expense.isSettled && (owner || expense.createdByUserId === currentUserId);
+        return <li key={expense.id} className="rounded-2xl border border-[#dce4dd] p-4 sm:rounded-none sm:border-0 sm:px-8 sm:py-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div><h3 className="text-lg font-semibold text-[#1b3427]">{expense.title}</h3><p className="mt-1 text-sm text-[#53665a]">Paid by {expense.paidBy.name} · {date.format(expense.createdAt)}</p></div>
+            <div className="text-right"><p className="text-lg font-semibold text-[#1b3427]">{formatCurrencyFromCents(expense.amountCents, currency)}</p><span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${expense.isSettled ? "bg-[#e3f0dc] text-[#36583b]" : "bg-[#fff0d5] text-[#805019]"}`}>{expense.isSettled ? "Settled" : "Unsettled"}</span></div>
+          </div>
+          {expense.isSettled && decision?.request.decidedAt && <p className="mt-2 text-sm text-[#53665a]">Settled by {decision.request.decidedBy?.name} on {date.format(decision.request.decidedAt)}</p>}
+          {editable && <div className="mt-2 flex flex-wrap items-start gap-4"><ExpenseEditor expense={expense} members={members} currency={currency}/><DeleteExpenseButton id={expense.id}/></div>}
+        </li>;
+      })}</ul>}
+    {filtered.length > limit && <div className="border-t border-[#e4e9e1] p-4 text-center"><button type="button" onClick={() => setLimit(limit + 20)} className="rounded-xl border border-[#cbd8ce] px-5 py-2.5 text-sm font-semibold text-[#214b38]">Load more</button></div>}
+  </section>;
 }
