@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 
 const windows = {
   login: { limit: 10, milliseconds: 15 * 60_000 },
+  recovery: { limit: 5, milliseconds: 15 * 60_000 },
+  reset: { limit: 10, milliseconds: 15 * 60_000 },
   registration: { limit: 5, milliseconds: 60 * 60_000 },
   join: { limit: 10, milliseconds: 15 * 60_000 },
 } as const;
@@ -14,6 +16,7 @@ export async function checkRateLimit(action: keyof typeof windows, identity?: st
   const address = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim()
     ?? requestHeaders.get("x-real-ip") ?? "unknown";
   const rawKeys = [`${action}:ip:${address}`];
+  if (action === "recovery" && identity) rawKeys.push(`recovery:email:${identity}`);
   if (identity) rawKeys.push(`${action}:identity:${address}:${identity.toLowerCase()}`);
   const keys = rawKeys.map((rawKey) => createHash("sha256").update(rawKey).digest("hex"));
   const window = windows[action];

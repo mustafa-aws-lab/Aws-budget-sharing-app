@@ -50,6 +50,9 @@ model User {
   name         String
   email        String            @unique
   passwordHash String
+  resetDigest String? @unique
+  resetExpiresAt DateTime?
+  sessionVersion Int @default(0)
   createdAt    DateTime          @default(now())
   memberships  HouseholdMember[]
   expenses     Expense[]
