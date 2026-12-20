@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" fill="none">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#a8c7ae"/><stop offset="1" stop-color="#e8dfa9"/></linearGradient>
+<pattern id="siding" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M0 9H12" stroke="#866745" opacity=".23"/></pattern></defs>
+<rect width="600" height="360" rx="24" fill="url(#sky)"/>
+<circle cx="459" cy="69" r="37" fill="#f4e0a0"/>
+<path d="M0 212Q89 155 171 197T344 183T600 171V360H0Z" fill="#8cae82"/>
+<path d="M0 250Q110 209 219 238T419 222T600 219V360H0Z" fill="#6f956c"/>
+<path d="M0 290Q123 249 245 277T472 257T600 268V360H0Z" fill="#547c59"/>
+<path d="M257 268L305 266Q350 304 391 360H174Q229 311 257 268Z" fill="#ceb98b"/>
+<path d="M143 164L262 112 382 159V263L262 282 143 251Z" fill="#d6bd8b"/>
+<path d="M143 164L262 112 382 159V263L262 282 143 251Z" fill="url(#siding)"/>
+<path d="M124 164L260 89 401 156 383 172 262 118 143 177Z" fill="#43634b"/>
+<path d="M124 164L260 89 262 118 143 177Z" fill="#56775a"/>
+<path d="M160 182L200 168V213L160 224Z M215 164L246 154V204L215 213Z" fill="#74553d"/>
+<path d="M165 187L195 177V208L165 217Z M220 169L241 162V198L220 205Z" fill="#f5cd80"/>
+<path d="M180 182V212M165 201L195 191M231 166V201" stroke="#9d774e" stroke-width="3"/>
+<path d="M276 178L309 188V271L276 275Z" fill="#795c40"/><circle cx="301" cy="228" r="2.4" fill="#efc679"/>
+<path d="M327 187L364 201V233L327 221Z" fill="#75583d"/><path d="M332 195L359 205V228L332 218Z" fill="#f3c67b"/>
+<path d="M39 265V164" stroke="#69513a" stroke-width="10"/>
+<path d="M38 207Q0 192 18 161 8 131 35 118 54 93 73 118 105 121 109 150 130 175 106 196 78 219 38 207Z" fill="#426c4a"/>
+<path d="M28 156Q52 136 78 145M31 179Q59 163 89 170" stroke="#62875b" stroke-width="5" stroke-linecap="round"/>
+<path d="M437 269V150M500 269V150M414 166H527M414 192H527M414 218H527M414 244H527" stroke="#8b704a" stroke-width="5" stroke-linecap="round"/>
+<path d="M415 263Q448 222 463 195T487 148M501 268Q477 238 508 211T522 164" stroke="#426b48" stroke-width="7" stroke-linecap="round"/>
+<g fill="#daaa72"><circle cx="445" cy="215" r="5"/><circle cx="457" cy="201" r="5"/><circle cx="478" cy="175" r="5"/><circle cx="506" cy="219" r="5"/><circle cx="517" cy="185" r="5"/></g>
+<path d="M0 316Q68 292 147 309L179 360H0ZM409 360Q476 302 600 300V360Z" fill="#3d694a"/>
+<g fill="#e2bc81"><circle cx="31" cy="315" r="4"/><circle cx="61" cy="325" r="5"/><circle cx="98" cy="315" r="4"/><circle cx="458" cy="328" r="5"/><circle cx="486" cy="315" r="4"/><circle cx="545" cy="320" r="5"/></g>
+</svg>

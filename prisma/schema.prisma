@@ -30,6 +30,21 @@ enum HouseholdCurrency {
   PKR
 }
 
+enum HouseholdCover {
+  COZY
+  CITY
+  GARDEN
+}
+
+enum ExpenseCategory {
+  GROCERIES
+  UTILITIES
+  TRANSPORT
+  DINING
+  HOME
+  OTHER
+}
+
 model User {
   id           String            @id @default(cuid())
   name         String
@@ -63,6 +78,8 @@ model Household {
   payments  Payment[]
   settlementRequests SettlementRequest[]
   currency HouseholdCurrency @default(USD)
+  cover HouseholdCover @default(COZY)
+  monthlyBudgetCents Int?
 }
 
 model HouseholdMember {
@@ -85,6 +102,7 @@ model Expense {
   createdByUserId String
   title        String
   amountCents  Int
+  category ExpenseCategory @default(OTHER)
   isSettled    Boolean   @default(false)
   createdAt    DateTime  @default(now())
   household    Household @relation(fields: [householdId], references: [id], onDelete: Cascade)

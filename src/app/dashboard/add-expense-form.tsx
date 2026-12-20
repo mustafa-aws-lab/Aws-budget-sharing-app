@@ -7,6 +7,7 @@ import type { BalanceMember } from "@/lib/balances";
 import { ArrowRight, CircleDollarSign, LoaderCircle } from "lucide-react";
 import type { Currency } from "@/lib/currency";
 import { ActionToast } from "@/app/dashboard/action-toast";
+import { expenseCategories, categoryLabels } from "@/lib/expense-categories";
 
 type AddExpenseFormProps = {
   members: BalanceMember[];
@@ -36,6 +37,13 @@ export function AddExpenseForm({ members, currentUserId, currency }: AddExpenseF
             maxLength={120}
             required
           />
+        </label>
+
+        <label className="block space-y-2 text-sm font-semibold text-[#344b3f]">
+          Category
+          <select name="category" defaultValue="OTHER" className="w-full rounded-xl border border-[#dce4dd] bg-[#fbfcfa] px-4 py-3 font-normal">
+            {expenseCategories.map((category) => <option key={category} value={category}>{categoryLabels[category]}</option>)}
+          </select>
         </label>
 
         <label className="block space-y-2 text-sm font-semibold text-[#344b3f]">

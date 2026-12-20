@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { dollarsToCents } from "@/lib/currency";
 import { canManageCreatedRecord } from "@/lib/household-access";
 import { splitEvenly } from "@/lib/expense-split";
+import { expenseCategories } from "@/lib/expense-categories";
 
 const amountCentsSchema = z.string().transform(dollarsToCents).refine((amount) => amount !== null,
   "Enter an amount between $0.01 and $21,474,836.47 with up to 2 decimal places.").transform((amount) => amount!);
@@ -17,6 +18,7 @@ const addExpenseSchema = z.object({
   amountCents: amountCentsSchema,
   paidByUserId: z.string().trim().min(1, "Choose who paid."),
   splitUserIds: z.array(z.string().min(1)).min(1, "Choose at least one participant."),
+  category: z.enum(expenseCategories),
 });
 
 function firstIssueMessage(error: z.ZodError) {
@@ -46,6 +48,7 @@ export async function addExpense(
     amountCents: formData.get("amount"),
     paidByUserId: formData.get("paidByUserId"),
     splitUserIds: formData.getAll("splitUserIds"),
+    category: formData.get("category") ?? "OTHER",
   });
 
   if (!parsed.success) return { error: firstIssueMessage(parsed.error), success: null };
@@ -68,6 +71,7 @@ export async function addExpense(
         paidByUserId: parsed.data.paidByUserId,
         title: parsed.data.title,
         amountCents: parsed.data.amountCents,
+        category: parsed.data.category,
         participants: { create: splitEvenly(parsed.data.amountCents, parsed.data.splitUserIds) },
       },
     });
@@ -83,7 +87,7 @@ export async function updateExpense(_state: ExpenseActionState, formData: FormDa
   const membership = await getMembership();
   if (!membership) return { error: "Sign in and join a household first.", success: null };
   const parsed = addExpenseSchema.safeParse({ title: formData.get("title"), amountCents: formData.get("amount"),
-    paidByUserId: formData.get("paidByUserId"), splitUserIds: formData.getAll("splitUserIds") });
+    paidByUserId: formData.get("paidByUserId"), splitUserIds: formData.getAll("splitUserIds"), category: formData.get("category") ?? "OTHER" });
   const id = z.string().min(1).safeParse(formData.get("expenseId"));
   if (!parsed.success) return { error: firstIssueMessage(parsed.error), success: null };
   if (!id.success) return { error: "Choose an expense.", success: null };
@@ -95,7 +99,7 @@ export async function updateExpense(_state: ExpenseActionState, formData: FormDa
       const ids = new Set(members.map((member) => member.userId));
       if (!ids.has(parsed.data.paidByUserId) || parsed.data.splitUserIds.some((userId) => !ids.has(userId)) || new Set(parsed.data.splitUserIds).size !== parsed.data.splitUserIds.length) return false;
       const changed = await tx.expense.updateMany({ where: { id: id.data, householdId: membership.householdId, isSettled: false }, data: {
-        title: parsed.data.title, amountCents: parsed.data.amountCents, paidByUserId: parsed.data.paidByUserId,
+        title: parsed.data.title, amountCents: parsed.data.amountCents, paidByUserId: parsed.data.paidByUserId, category: parsed.data.category,
       } });
       if (changed.count !== 1) return false;
       await tx.expenseParticipant.deleteMany({ where: { expenseId: id.data } });

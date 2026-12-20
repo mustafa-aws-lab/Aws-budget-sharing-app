@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { ArrowDown, ArrowUpRight, Check, CircleDollarSign, ClipboardList, House, Sparkles, UsersRound } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
@@ -17,6 +18,9 @@ import { InviteCodeControls } from "@/app/dashboard/invite-code-controls";
 import { CreateChoreForm } from "@/app/dashboard/create-chore-form";
 import { CurrencySetting } from "@/app/dashboard/currency-setting";
 import { MonthlySummary } from "@/app/dashboard/monthly-summary";
+import { SpendingInsights } from "@/app/dashboard/spending-insights";
+import { DashboardSettings } from "@/app/dashboard/dashboard-settings";
+import { coverDetails } from "@/lib/household-covers";
 
 async function getDashboardContext() {
   try {
@@ -93,7 +97,7 @@ async function DashboardContent(): Promise<ReactNode> {
       <div className="mx-auto max-w-7xl px-4 sm:px-8">
         <section id="overview" className="relative mt-6 overflow-hidden rounded-[2rem] bg-[#173d30] px-6 py-8 text-white shadow-[0_22px_60px_-35px_rgba(18,57,39,.55)] sm:mt-8 sm:px-10 sm:py-11 lg:px-14">
           <div className="absolute -right-16 -top-36 h-[25rem] w-[25rem] rounded-full border border-white/10"/><div className="absolute -right-2 -top-20 h-[20rem] w-[20rem] rounded-full border border-white/10"/>
-          <div className="relative flex flex-col justify-between gap-9 lg:flex-row lg:items-end">
+          <div className="relative flex flex-col justify-between gap-7 lg:flex-row lg:items-center">
             <div className="max-w-2xl">
               <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.07] px-3 py-1.5 text-xs font-semibold text-[#d4f08a]"><Sparkles size={14}/> YOUR HOME, IN GOOD ORDER</p>
               <h1 className="mt-5 text-4xl font-semibold tracking-[-.045em] sm:text-5xl">{household.name}<span className="text-[#d4f08a]">.</span></h1>
@@ -102,8 +106,11 @@ async function DashboardContent(): Promise<ReactNode> {
                 <div><p className="text-xs font-bold uppercase tracking-[.16em] text-white/50">Household invite code</p><p className="mt-1 font-mono text-lg font-bold tracking-[.25em] text-[#d4f08a]">{household.inviteCode}</p></div>
                 <span className="h-9 w-px bg-white/15"/><div><p className="max-w-28 text-xs leading-4 text-white/55">Share it with someone at home</p><InviteCodeControls owner={membership.role === "OWNER"}/></div>
               </div>
+              <div className="mt-5"><a href="#expenses" className="group inline-flex items-center gap-2 rounded-full bg-[#d4f08a] px-5 py-3 text-sm font-bold text-[#173d30] transition hover:bg-[#e1f7a8]">See shared expenses <ArrowDown size={16} className="transition group-hover:translate-y-0.5"/></a></div>
             </div>
-            <a href="#expenses" className="group relative inline-flex w-fit items-center gap-2 rounded-full bg-[#d4f08a] px-5 py-3 text-sm font-bold text-[#173d30] transition hover:-translate-y-0.5 hover:bg-[#e1f7a8]">See what needs sorting <ArrowDown size={16} className="transition group-hover:translate-y-0.5"/></a>
+            <div className="w-full overflow-hidden rounded-[1.5rem] border border-white/15 shadow-[0_20px_50px_-25px_rgba(0,0,0,.5)] lg:w-[40%] lg:shrink-0">
+              <Image src={coverDetails[household.cover].image} alt={`${coverDetails[household.cover].label} illustration`} width={600} height={360} priority className="h-auto w-full"/>
+            </div>
           </div>
         </section>
 
@@ -120,6 +127,8 @@ async function DashboardContent(): Promise<ReactNode> {
           {payments.length > 0 && <div className="mt-5"><SettlementHistory payments={payments} currency={household.currency}/></div>}
           <div className="mt-5"><ExpenseLedger expenses={expenses} currentUserId={userId} owner={membership.role === "OWNER"} members={balanceMembers} currency={household.currency}/></div>
           <div className="mt-5"><MonthlySummary expenses={expenses} currency={household.currency}/></div>
+          <div className="mt-5"><SpendingInsights expenses={expenses} budget={household.monthlyBudgetCents} currency={household.currency}/></div>
+          {membership.role === "OWNER" && <div className="mt-5"><DashboardSettings cover={household.cover} budget={household.monthlyBudgetCents} currency={household.currency}/></div>}
           {membership.role === "OWNER" && <div className="mt-5"><CurrencySetting currency={household.currency}/></div>}
         </section>
 
