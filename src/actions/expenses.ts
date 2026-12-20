@@ -1,5 +1,7 @@
 "use server";
 
+import { readReceipt } from "@/lib/receipt";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AuthGuardError, requireHouseholdMember } from "@/lib/auth-guard";
@@ -63,6 +65,8 @@ export async function addExpense(
     return { error: "Choose household members for the payer and split.", success: null };
   }
 
+  const receipt = await readReceipt(formData.get("receipt"));
+  if (receipt.error) return { error: receipt.error, success: null };
   try {
     await prisma.expense.create({
       data: {
@@ -72,6 +76,7 @@ export async function addExpense(
         title: parsed.data.title,
         amountCents: parsed.data.amountCents,
         category: parsed.data.category,
+        receipt: receipt.image ? { create: { image: receipt.image } } : undefined,
         participants: { create: splitEvenly(parsed.data.amountCents, parsed.data.splitUserIds) },
       },
     });
@@ -91,6 +96,8 @@ export async function updateExpense(_state: ExpenseActionState, formData: FormDa
   const id = z.string().min(1).safeParse(formData.get("expenseId"));
   if (!parsed.success) return { error: firstIssueMessage(parsed.error), success: null };
   if (!id.success) return { error: "Choose an expense.", success: null };
+  const receipt = await readReceipt(formData.get("receipt"));
+  if (receipt.error) return { error: receipt.error, success: null };
   try {
     const result = await prisma.$transaction(async (tx) => {
       const expense = await tx.expense.findFirst({ where: { id: id.data, householdId: membership.householdId, isSettled: false } });
@@ -102,6 +109,15 @@ export async function updateExpense(_state: ExpenseActionState, formData: FormDa
         title: parsed.data.title, amountCents: parsed.data.amountCents, paidByUserId: parsed.data.paidByUserId, category: parsed.data.category,
       } });
       if (changed.count !== 1) return false;
+      if (receipt.image) {
+        await tx.receipt.upsert({
+          where: { expenseId: id.data },
+          create: { expenseId: id.data, image: receipt.image },
+          update: { image: receipt.image },
+        });
+      } else if (formData.has("removeReceipt")) {
+        await tx.receipt.deleteMany({ where: { expenseId: id.data } });
+      }
       await tx.expenseParticipant.deleteMany({ where: { expenseId: id.data } });
       await tx.expenseParticipant.createMany({ data: splitEvenly(parsed.data.amountCents, parsed.data.splitUserIds).map((share) => ({ expenseId: id.data, ...share })) });
       return true;

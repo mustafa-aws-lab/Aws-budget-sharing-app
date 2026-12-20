@@ -22,7 +22,7 @@ export function AuthField({ name, login = false }: { name: keyof typeof fields; 
         <label htmlFor={id}>{label}</label>
         {login && secret && <Link href="/forgot-password" className="text-[13px] text-[#38694f] underline-offset-4 hover:underline">Forgot password?</Link>}
       </div>
-      <div className="flex items-center rounded-xl border border-[#dce4dd] bg-[#fafbf8] px-4 text-[#667e6f] transition focus-within:border-[#548367] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#e7efe8]">
+      <div className="auth-input flex items-center rounded-xl border border-[#dce4dd] bg-[#fafbf8] px-4 text-[#667e6f] transition focus-within:border-[#548367] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#e7efe8]">
         <Icon size={18} aria-hidden />
         <input
           className="min-w-0 flex-1 px-3 py-3 text-base text-[#172a22] outline-none placeholder:text-[#78857e] focus-visible:outline-none"

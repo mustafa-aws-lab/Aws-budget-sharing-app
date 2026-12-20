@@ -99,6 +99,7 @@ model HouseholdMember {
 }
 
 model Expense {
+  receipt Receipt?
   id           String    @id @default(cuid())
   householdId  String
   paidByUserId String
@@ -245,4 +246,10 @@ model RateLimitBucket {
   count      Int      @default(0)
   expiresAt  DateTime
   @@index([expiresAt])
+}
+
+model Receipt {
+  expenseId String @id
+  image Bytes
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
 }

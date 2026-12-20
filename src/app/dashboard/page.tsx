@@ -1,9 +1,10 @@
-import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
+import { DashboardShell } from "./dashboard-shell";
+import { CategoryIcon } from "./category-icon";
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ArrowDown, ArrowUpRight, Check, CircleDollarSign, ClipboardList, House, Sparkles, UsersRound } from "lucide-react";
-import { signOutAction } from "@/app/actions/auth";
+import { ArrowUpRight, Wallet, ClipboardList, UsersRound, ReceiptText, CalendarDays, Paperclip } from "lucide-react";
 import { AuthGuardError, requireHouseholdMember } from "@/lib/auth-guard";
 import { calculateNetBalances } from "@/lib/balances";
 import { formatCurrencyFromCents } from "@/lib/currency";
@@ -38,7 +39,7 @@ function DashboardSkeleton() {
   return <main className="min-h-screen bg-[#f6f5ef] p-4 sm:p-8"><div className="mx-auto max-w-7xl"><div className="h-16 animate-pulse rounded-2xl bg-white" /><div className="mt-8 h-64 animate-pulse rounded-[2rem] bg-[#dce7d8]" /><div className="mt-6 grid gap-5 md:grid-cols-3"><div className="h-36 animate-pulse rounded-3xl bg-white"/><div className="h-36 animate-pulse rounded-3xl bg-white"/><div className="h-36 animate-pulse rounded-3xl bg-white"/></div></div></main>;
 }
 
-async function DashboardContent(): Promise<ReactNode> {
+async function DashboardContent({ searchParams }: PageProps<"/dashboard">): Promise<ReactNode> {
   const { household, membership, householdId, userId } = await getDashboardContext();
   const [householdMembers, expenses, chores, payments, requests] = await Promise.all([
     prisma.householdMember.findMany({
@@ -49,7 +50,7 @@ async function DashboardContent(): Promise<ReactNode> {
     prisma.expense.findMany({
       where: { householdId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: { paidBy: { select: { name: true } }, participants: true, dismissals: { where: { userId }, select: { userId: true } },
+      include: { receipt: { select: { expenseId: true } }, paidBy: { select: { name: true } }, participants: true, dismissals: { where: { userId }, select: { userId: true } },
         settlementLinks: { where: { request: { status: "APPROVED" } }, include: { request: { include: { decidedBy: { select: { name: true } } } } } } },
     }),
     prisma.chore.findMany({
@@ -80,69 +81,83 @@ async function DashboardContent(): Promise<ReactNode> {
   );
   const openTotalCents = unsettledExpenses.reduce((total, expense) => total + expense.amountCents, 0);
 
-  return (
-    <main className="min-h-screen bg-[#f6f5ef] pb-16 text-[#172a22]">
-      <header className="sticky top-0 z-20 border-b border-[#e8e9e0] bg-[#f8f7f2]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-8">
-          <Link href="/dashboard" className="inline-flex items-center gap-2.5 text-xs font-black tracking-[.15em] text-[#244d38]"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#214b38] text-[#d4f08a]"><House size={17}/></span> HOMEFOLIO</Link>
-          <nav className="hidden items-center gap-1 md:flex">
-            <a href="#overview" className="rounded-full px-4 py-2 text-sm font-medium text-[#617267] transition hover:bg-white hover:text-[#244d38]">Overview</a>
-            <a href="#expenses" className="rounded-full px-4 py-2 text-sm font-medium text-[#617267] transition hover:bg-white hover:text-[#244d38]">Expenses</a>
-            <a href="#chores" className="rounded-full px-4 py-2 text-sm font-medium text-[#617267] transition hover:bg-white hover:text-[#244d38]">Chores</a>
-          </nav>
-          <form action={signOutAction}><button className="rounded-full border border-[#dce3dc] bg-white px-4 py-2 text-xs font-semibold text-[#4f6558] transition hover:border-[#9fb7a5] hover:text-[#214b38]">Sign out</button></form>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-7xl px-4 sm:px-8">
-        <section id="overview" className="relative mt-6 overflow-hidden rounded-[2rem] bg-[#173d30] px-6 py-8 text-white shadow-[0_22px_60px_-35px_rgba(18,57,39,.55)] sm:mt-8 sm:px-10 sm:py-11 lg:px-14">
-          <div className="absolute -right-16 -top-36 h-[25rem] w-[25rem] rounded-full border border-white/10"/><div className="absolute -right-2 -top-20 h-[20rem] w-[20rem] rounded-full border border-white/10"/>
-          <div className="relative flex flex-col justify-between gap-7 lg:flex-row lg:items-center">
-            <div className="max-w-2xl">
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.07] px-3 py-1.5 text-xs font-semibold text-[#d4f08a]"><Sparkles size={14}/> YOUR HOME, IN GOOD ORDER</p>
-              <h1 className="mt-5 text-4xl font-semibold tracking-[-.045em] sm:text-5xl">{household.name}<span className="text-[#d4f08a]">.</span></h1>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-white/65 sm:text-base">Your shared home at a glance. A little clarity goes a long way.</p>
-              <div className="mt-6 inline-flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.06] px-4 py-3">
-                <div><p className="text-xs font-bold uppercase tracking-[.16em] text-white/50">Household invite code</p><p className="mt-1 font-mono text-lg font-bold tracking-[.25em] text-[#d4f08a]">{household.inviteCode}</p></div>
-                <span className="h-9 w-px bg-white/15"/><div><p className="max-w-28 text-xs leading-4 text-white/55">Share it with someone at home</p><InviteCodeControls owner={membership.role === "OWNER"}/></div>
-              </div>
-              <div className="mt-5"><a href="#expenses" className="group inline-flex items-center gap-2 rounded-full bg-[#d4f08a] px-5 py-3 text-sm font-bold text-[#173d30] transition hover:bg-[#e1f7a8]">See shared expenses <ArrowDown size={16} className="transition group-hover:translate-y-0.5"/></a></div>
-            </div>
-            <div className="w-full overflow-hidden rounded-[1.5rem] border border-white/15 shadow-[0_20px_50px_-25px_rgba(0,0,0,.5)] lg:w-[40%] lg:shrink-0">
-              <Image src={coverDetails[household.cover].image} alt={`${coverDetails[household.cover].label} illustration`} width={600} height={360} priority className="h-auto w-full"/>
-            </div>
-          </div>
-        </section>
-
-        <section className="mt-5 grid gap-4 sm:grid-cols-3">
-          <article className="flex items-center gap-4 rounded-3xl border border-[#e7e9e1] bg-white p-5 shadow-[0_12px_35px_-30px_rgba(18,57,39,.4)]"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#e8efdf] text-[#4c754f]"><CircleDollarSign size={22}/></span><div><p className="text-sm font-semibold text-[#53665a]">Unsettled spending</p><p className="mt-1 text-2xl font-semibold tracking-tight">{formatCurrencyFromCents(openTotalCents, household.currency)}</p></div></article>
-          <article className="flex items-center gap-4 rounded-3xl border border-[#e7e9e1] bg-white p-5 shadow-[0_12px_35px_-30px_rgba(18,57,39,.4)]"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#fff0dc] text-[#b67736]"><ClipboardList size={21}/></span><div><p className="text-xs font-semibold text-[#53665a]">Open household chores</p><p className="mt-1 text-2xl font-semibold tracking-tight">{chores.length}<span className="ml-1 text-sm font-medium text-[#53665a]">tasks</span></p></div></article>
-          <article className="flex items-center gap-4 rounded-3xl border border-[#e7e9e1] bg-white p-5 shadow-[0_12px_35px_-30px_rgba(18,57,39,.4)]"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#edf0f9] text-[#6472a2]"><UsersRound size={21}/></span><div><p className="text-xs font-semibold text-[#53665a]">In your household</p><p className="mt-1 text-2xl font-semibold tracking-tight">{householdMembers.length}<span className="ml-1 text-sm font-medium text-[#53665a]">members</span></p></div></article>
-        </section>
-
-        <section id="expenses" className="scroll-mt-24 pt-12">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#53665a]">MONEY, MADE SIMPLE</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.04em]">Shared expenses</h2></div><span className="inline-flex items-center gap-1 text-xs font-medium text-[#53665a]">Everyone stays in the loop <ArrowUpRight size={14}/></span></div>
-          <div className="grid items-start gap-5 lg:grid-cols-[1.05fr_.95fr]"><NetBalancesCard debts={debts} unsettledCount={unsettledExpenses.length} currentUserId={userId} owner={membership.role === "OWNER"} currency={household.currency} expenses={unsettledExpenses} pendingRequest={requests.find((request) => request.status === "PENDING") ?? null}/><AddExpenseForm members={balanceMembers} currentUserId={userId} currency={household.currency}/></div>
-          <div className="mt-5"><SettlementRequestHistory requests={requests} currency={household.currency} members={balanceMembers}/></div>
-          {payments.length > 0 && <div className="mt-5"><SettlementHistory payments={payments} currency={household.currency}/></div>}
-          <div className="mt-5"><ExpenseLedger expenses={expenses} currentUserId={userId} owner={membership.role === "OWNER"} members={balanceMembers} currency={household.currency}/></div>
-          <div className="mt-5"><MonthlySummary expenses={expenses} currency={household.currency}/></div>
-          <div className="mt-5"><SpendingInsights expenses={expenses} budget={household.monthlyBudgetCents} currency={household.currency}/></div>
-          {membership.role === "OWNER" && <div className="mt-5"><DashboardSettings cover={household.cover} budget={household.monthlyBudgetCents} currency={household.currency}/></div>}
-          {membership.role === "OWNER" && <div className="mt-5"><CurrencySetting currency={household.currency}/></div>}
-        </section>
-
-        <section id="chores" className="scroll-mt-24 pt-14">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#a48662]">LITTLE THINGS, SHARED</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.04em]">The household rhythm</h2></div><span className="inline-flex items-center gap-2 rounded-full bg-[#e8efdf] px-3 py-1.5 text-xs font-semibold text-[#55745a]"><Check size={14}/> One task at a time</span></div>
-          <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_.75fr]"><ActiveChoresList chores={chores} currentUserId={userId}/><CreateChoreForm members={balanceMembers} currentUserId={userId}/></div>
-        </section>
-
-        <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-[#e4e7df] pt-5 text-xs text-[#53665a]"><p>{household.name} · Your role: <span className="font-semibold text-[#51685a]">{membership.role.toLowerCase()}</span></p><p>Made for a little more together.</p></footer>
-      </div>
-    </main>
-  );
+  const owner = membership.role === "OWNER";
+  const name = balanceMembers.find(member => member.id === userId)?.name ?? "Member";
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  const monthly = expenses.filter(e => e.createdAt.toISOString().startsWith(month));
+  const spent = monthly.reduce((sum, item) => sum + item.amountCents, 0);
+  const overdue = chores.filter(c => c.dueDate.toISOString().slice(0, 10) < today).length;
+  const recent = expenses.filter(e => !e.dismissals.length).slice(0, 4);
+  const money = (amount: number) => formatCurrencyFromCents(amount, household.currency);
+  const add = <AddExpenseForm members={balanceMembers} currentUserId={userId} currency={household.currency}/>;
+  const metrics = [
+    { label: "Spent this month", value: money(spent), note: household.monthlyBudgetCents ? Math.round(spent / household.monthlyBudgetCents * 100) + "% of budget" : monthly.length + (monthly.length === 1 ? " purchase" : " purchases"), icon: Wallet, color: "bg-[#dff1e4] text-[#266341]", target: "expenses" },
+    { label: "Unsettled total", value: money(openTotalCents), note: unsettledExpenses.length + (unsettledExpenses.length === 1 ? " open expense" : " open expenses"), icon: ReceiptText, color: "bg-[#ffedcf] text-[#995a1b]", target: "expenses" },
+    { label: "Active chores", value: chores.length, note: overdue ? overdue + " overdue" : "None overdue", icon: ClipboardList, color: "bg-[#e6eafd] text-[#5059a1]", target: "chores" },
+    { label: "Members", value: balanceMembers.length, note: "Manage invites", icon: UsersRound, color: "bg-[#fbe4db] text-[#995137]", target: "settings" },
+  ];
+  const overview = <>
+    <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#163a30] px-6 py-8 text-white sm:px-10 sm:py-10">
+      <Image src={coverDetails[household.cover].image} alt="" fill loading="eager" sizes="(max-width: 1280px) 100vw, 1216px" className="-z-20 object-cover object-[68%_52%]"/>
+      <div className="absolute inset-0 -z-10 bg-linear-to-r from-[#092a22]/95 via-[#112f24]/65 to-[#112f24]/15 sm:via-[#112f24]/40 sm:to-transparent"/>
+      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em] text-[#e4f6b9]"><CalendarDays size={15}/>{now.toLocaleDateString("en-US", { weekday:"long", month:"long", day:"numeric", timeZone:"UTC" })}</p>
+      <h1 className="mt-4 max-w-2xl font-serif text-4xl leading-tight tracking-[-.035em] sm:text-6xl">{household.name}</h1>
+      <p className="mt-2 text-sm text-white/95 sm:text-base">Welcome back, {name.split(" ")[0]}. {overdue ? `${overdue} household ${overdue === 1 ? "task is" : "tasks are"} overdue.` : "Here’s your household overview."}</p>
+      <div className="mt-6 flex flex-wrap gap-2.5">{add}<Link href="/dashboard?tab=chores" className="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-black/25 px-4 py-3 text-sm font-semibold backdrop-blur-md hover:bg-black/40"><ClipboardList size={17}/> Chores</Link></div>
+    </section>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+      {metrics.map(({label, value, note, icon: Icon, color, target}) =>
+        <Link key={label} href={"/dashboard?tab="+target} className="group rounded-3xl border border-[#dce5dc] bg-white p-4 shadow-xs transition hover:border-[#8aaa90] sm:p-5">
+          <div className="flex flex-wrap items-center gap-2.5 text-[13px] font-semibold text-[#52675e]"><span className={"grid size-9 place-items-center rounded-xl "+color}><Icon size={18}/></span>{label}</div>
+          <div className="mt-3 text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</div>
+          <div className="mt-1 flex items-center justify-between text-xs text-[#586f63]">{note}<ArrowUpRight size={15}/></div>
+        </Link>)}
+    </div>
+    <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
+      <section className="rounded-3xl border border-[#dce4dd] bg-white p-5 sm:p-7">
+        <div className="flex items-center justify-between gap-2"><h2 className="text-xl font-semibold tracking-tight">Recent expenses</h2><Link href="/dashboard?tab=expenses" className="flex items-center gap-1 text-sm font-semibold text-[#356447]">View all <ArrowUpRight size={15}/></Link></div>
+        {recent.length ? <ul className="mt-3 divide-y divide-[#ebefea]">{recent.map(e =>
+          <li key={e.id} className="flex items-center gap-3 py-3">
+            <CategoryIcon category={e.category}/>
+            <div className="min-w-0 flex-1"><p className="truncate font-semibold">{e.title}</p><p className="truncate text-xs text-[#567064]">{e.paidBy.name} · {e.createdAt.toLocaleDateString("en-US", { month:"short", day:"numeric", timeZone:"UTC" })}</p></div>
+            {e.receipt && <Link prefetch={false} aria-label={"Receipt for "+e.title} href={"/api/receipts/"+e.id} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-[#edf5ec] p-2"><Paperclip size={15}/></Link>}
+            <strong className="text-sm tabular-nums">{money(e.amountCents)}</strong>
+          </li>)}</ul> : <div className="mt-5 rounded-2xl bg-[#eff5eb] p-5"><ReceiptText className="mb-4 text-[#42684b]"/><h3 className="font-semibold">Start with your first purchase</h3><p className="mt-1 text-sm text-[#53665a]">Use Add expense above to split a bill or save a receipt.</p></div>}
+      </section>
+      <SpendingInsights expenses={expenses} budget={household.monthlyBudgetCents} currency={household.currency}/>
+      <MonthlySummary expenses={expenses} currency={household.currency}/>
+      <section className="rounded-3xl border border-[#dce4dd] bg-white p-5 sm:p-7">
+        <h2 className="text-xl font-semibold tracking-tight">Up next</h2>
+        <ul className="my-4 space-y-3">{chores.slice(0, 4).map(c => <li key={c.id} className="flex justify-between gap-3 text-sm"><div><strong>{c.title}</strong><p className="text-[#53665a]">{c.assignedUser.name}</p></div><span className={c.dueDate.toISOString().slice(0,10) < today ? "text-[#9a402c]" : ""}>{c.dueDate.toISOString().slice(0,10)}</span></li>)}</ul>
+        {!chores.length && <p className="mb-4 text-sm text-[#53665a]">No chores due. Assign a task or set up a weekly rotation.</p>}
+        <Link href="/dashboard?tab=chores" className="inline-flex items-center gap-2 rounded-xl bg-[#e8f0e5] px-4 py-3 text-sm font-semibold">Manage chores <ArrowUpRight size={16}/></Link>
+      </section>
+    </div>
+  </>;
+  const ledger = <>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="font-serif text-4xl tracking-tight">Expenses</h1>{add}</div>
+    <ExpenseLedger expenses={expenses} currentUserId={userId} owner={owner} members={balanceMembers} currency={household.currency}/>
+    <NetBalancesCard debts={debts} unsettledCount={unsettledExpenses.length} currentUserId={userId} owner={owner} currency={household.currency} expenses={unsettledExpenses} pendingRequest={requests.find(r => r.status === "PENDING") ?? null}/>
+    <SettlementRequestHistory requests={requests} currency={household.currency} members={balanceMembers}/>
+    {payments.length > 0 && <SettlementHistory payments={payments} currency={household.currency}/>}
+  </>;
+  const tasks = <>
+    <h1 className="font-serif text-4xl tracking-tight">Chores</h1>
+    <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_.75fr]"><ActiveChoresList chores={chores} currentUserId={userId}/><CreateChoreForm members={balanceMembers} currentUserId={userId}/></div>
+  </>;
+  const settings = <>
+    <h1 className="font-serif text-4xl tracking-tight">Household</h1>
+    <div className="grid gap-5 md:grid-cols-2">
+      <section className="rounded-3xl bg-[#163e31] p-6 text-white"><h2 className="font-semibold">Household invite code</h2><p className="my-2 select-all font-mono text-3xl tracking-[.2em] text-[#d4f08a]">{household.inviteCode}</p><InviteCodeControls owner={owner} code={household.inviteCode}/></section>
+      <section className="rounded-3xl border border-[#dce4dd] bg-white p-6"><h2 className="text-xl font-semibold">Members</h2>{householdMembers.map(({user,role}) => <p key={user.id} className="mt-3 flex justify-between gap-2 text-sm">{user.name}{user.id===userId ? " (you)" : ""}<span className="capitalize text-[#53665a]">{role.toLowerCase()}</span></p>)}</section>
+    </div>
+    {owner && <><DashboardSettings cover={household.cover} budget={household.monthlyBudgetCents} currency={household.currency}/><CurrencySetting currency={household.currency}/></>}
+  </>;
+  return <DashboardShell tab={(await searchParams).tab} name={name} panels={{ overview, expenses: ledger, chores: tasks, settings }}/>;
 }
 
-export default function DashboardPage() {
-  return <Suspense fallback={<DashboardSkeleton />}><DashboardContent /></Suspense>;
+export default function DashboardPage(props: PageProps<"/dashboard">) {
+  return <Suspense fallback={<DashboardSkeleton />}><DashboardContent {...props} /></Suspense>;
 }

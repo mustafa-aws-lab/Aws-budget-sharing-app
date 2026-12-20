@@ -36,3 +36,21 @@ body {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+.auth-input input:focus { outline: none; box-shadow: none; }
+.auth-input input { background: transparent; border: 0; }
+.auth-input input:-webkit-autofill {
+  -webkit-text-fill-color: #172a22;
+  box-shadow: 0 0 0 100px #fafbf8 inset;
+}
+.auth-input:focus-within input:-webkit-autofill { box-shadow: 0 0 0 100px white inset; }
+button:not(:disabled), select, summary { cursor: pointer; }
+input:not([type="checkbox"], [type="radio"], [type="file"], .auth-input input):focus,
+select:focus { outline: none; border-color: #498163; box-shadow: 0 0 0 3px #49816322; }
+.dashboard { overflow-wrap: anywhere; }
+.dashboard section { min-width: 0; }
+body:has(dialog[open]) { overflow: hidden; }
+.dashboard progress { appearance: none; overflow: hidden; border-radius: 1rem; background: #d6e3d4; }
+.dashboard progress::-webkit-progress-bar { background: #d6e3d4; }
+.dashboard progress::-webkit-progress-value { border-radius: 1rem; background: #397254; }
+.dashboard progress::-moz-progress-bar { background: #397254; }
