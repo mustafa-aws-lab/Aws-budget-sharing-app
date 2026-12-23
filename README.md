@@ -2,6 +2,21 @@
 
 HOMEFOLIO is a shared household dashboard for expenses, settlements and recurring chores. It uses Next.js 16, React 19, TypeScript, Prisma, PostgreSQL, Auth.js, Tailwind CSS and Lucide.
 
+## Basic AWS deployment
+
+I deployed HOMEFOLIO on a single Ubuntu EC2 instance in the Stockholm region (`eu-north-1`). PM2 manages the Next.js process. The app uses Prisma to read and write household records in Amazon RDS for PostgreSQL.
+
+### Troubleshooting a stale deployment
+
+After updating the sign-in page, I pulled from GitHub on EC2. Git reported that the branch was up to date, but the server still showed the previous page. The new code was on a different branch. I switched to the branch containing the update and rebuilt the app.
+
+For the same symptom, start in the application directory on EC2.
+
+1. Run `git branch --show-current` and `git log -1 --oneline`. Compare both with the intended GitHub revision before rebuilding.
+2. Check the database target, then use `npx prisma migrate status` to identify pending migrations.
+3. After building the intended revision with `npm run build`, use `pm2 list` to identify the app and `pm2 restart <app-name>` to reload it.
+4. Open the sign-in page in a fresh browser session. Check the expected change, then sign in with a test account and open a household to verify database access.
+
 ## How it works
 
 Create an account, then create a household or join one with its six-character invite code. The household owner can regenerate the code. Members can record expenses, choose who shares each expense, and manage chores. Amounts are stored as integer minor units. The household currency can be USD or PKR. Changing it changes the displayed currency and does not convert amounts.
