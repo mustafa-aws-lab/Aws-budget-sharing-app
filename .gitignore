@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local OCR worker and language files generated during dev and build
+/public/receipt-reader/

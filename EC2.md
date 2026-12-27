@@ -82,3 +82,12 @@ location / {
 ```
 
 Run `sudo nginx -t && sudo systemctl reload nginx`. Verify the public health endpoint, sign in, and test adding and viewing a receipt. If another proxy sits in front of Nginx, check its request limit and trusted forwarding configuration too.
+
+## Landing page and optional services
+
+Use the Node and npm steps above, including a fresh install and build. The build prepares the receipt scanner from the locked npm dependencies. Keep the generated `public/receipt-reader` directory with the running app. Receipt recognition runs in the browser and suggests a labelled English total for review.
+
+- Google sign-in appears when both `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` are present at build and runtime. Register your HTTPS origin followed by `/api/auth/callback/google` in the Google OAuth client. Existing password accounts stay separate.
+- To require codes for new password accounts, first test Resend delivery with the verified sender, then set `VERIFY_REGISTRATION=true`. Leave this off without working email delivery.
+- Rebuild and restart after changing authentication settings. Check sign-in and registration in a private browser window.
+- The demo uses temporary browser state. It needs no database seed. The new web manifest supports installation on compatible browsers over HTTPS. The app requires a network connection.

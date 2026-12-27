@@ -8,6 +8,7 @@ declare module "next-auth" {
   }
 
   interface User {
+    remember?: boolean;
     sessionVersion?: number;
     id: string;
   }
@@ -15,6 +16,7 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
+    until?: number;
     sessionVersion?: number;
     id?: string;
   }

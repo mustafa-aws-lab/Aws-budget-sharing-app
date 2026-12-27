@@ -1,88 +1,227 @@
-import Link from "next/link";
-import { ArrowRight, ArrowUp, Check, ShoppingBasket, Repeat2 } from "lucide-react";
+"use client";
 
-export function LandingPreview() {
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowRight, Play, Moon, Sun, ReceiptText, UsersRound, ListChecks } from "lucide-react";
+import { LoginForm } from "./login-form";
+import { LiveDemo } from "./live-demo";
+import { googleSignIn } from "../actions/auth";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/noto-sans-arabic";
+import "@fontsource-variable/playfair-display";
+import "@fontsource-variable/playfair-display/wght-italic.css";
+import "./landing.css";
+
+export function LandingPreview({ google }: { google: boolean }) {
+  const [existing, setExisting] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("existing"))
+      requestAnimationFrame(() => setExisting(true));
+  }, []);
+  const [dark, setDark] = useState(false);
+  const [urdu, setUrdu] = useState(false);
+  const t = (en: string, ur: string) => (urdu ? ur : en);
+  const steps = [
+    [
+      UsersRound,
+      t("Invite your people", "ساتھیوں کو بلائیں"),
+      t(
+        "Create a household and share your six-character invite code.",
+        "گھر بنائیں اور چھ حروف کا دعوتی کوڈ شیئر کریں۔",
+      ),
+    ],
+    [
+      ReceiptText,
+      t("Split the costs", "خرچے بانٹیں"),
+      t(
+        "Choose who shared each bill, attach a receipt and see who owes what.",
+        "بل بانٹیں، رسید لگائیں اور ہر شخص کا حصہ دیکھیں۔",
+      ),
+    ],
+    [
+      ListChecks,
+      t("Share the routine", "کام بانٹیں"),
+      t(
+        "Assign weekly chores and rotate the next turn when a task is done.",
+        "ہفتہ وار کام مقرر کریں اور ہر کام کے بعد باری بدلیں۔",
+      ),
+    ],
+  ] as const;
   return (
-    <section
-      id="explore"
-      aria-labelledby="preview-title"
-      className="mx-auto max-w-6xl px-5 pt-12 pb-16 sm:px-8 lg:pt-20 lg:pb-24"
+    <main
+      className="landing"
+      data-theme={dark ? "dark" : "light"}
+      lang={urdu ? "ur" : "en"}
+      dir={urdu ? "rtl" : "ltr"}
     >
-      <div className="text-center">
-        <p className="text-xs font-bold uppercase tracking-[.2em] text-[#42634f]">Inside Homefolio</p>
-        <h2 id="preview-title" className="mt-4 font-serif text-4xl tracking-[-.045em] sm:text-6xl">
-          A little less to <em className="text-[#467058]">keep track of.</em>
-        </h2>
-      </div>
-      <div className="mt-10 grid gap-5 md:grid-cols-3">
-        <article className="preview-card bg-white">
-          <div aria-hidden="true" className="rounded-2xl bg-[#f0f5ec] p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <ShoppingBasket size={18} /> Groceries <span className="ml-auto">$84</span>
-            </div>
-            <div className="mt-4 flex items-center justify-between border-t border-black/10 pt-3">
-              <div className="flex -space-x-1.5">
-                {["A", "J", "M"].map((letter) => (
-                  <span
-                    key={letter}
-                    className="grid size-8 place-items-center rounded-full border-2 border-[#f0f5ec] bg-[#d6eab7] text-xs font-bold even:bg-[#f3d5b9] last:bg-[#d0e0ef]"
-                  >
-                    {letter}
-                  </span>
-                ))}
-              </div>
-              <span className="text-sm">$28 each</span>
+      <section className="landing-hero" id="sign-in">
+        <div className="landing-photo">
+          <Image
+            src="/illustrations/cozy-home.webp"
+            alt=""
+            fill
+            sizes="100vw"
+            loading="eager"
+            fetchPriority="high"
+            className="object-cover object-[65%_50%]"
+          />
+        </div>
+        <header className="landing-nav">
+          <a className="wordmark" href="#sign-in" dir="ltr">
+            <Image src="/homefolio.svg" width={39} height={39} unoptimized alt="" />
+            HOMEFOLIO
+          </a>
+          <nav className="hidden items-center gap-8 text-sm font-semibold lg:flex">
+            <a href="#demo">{t("Live demo", "ڈیمو")}</a>
+            <a href="#features">{t("How it works", "طریقہ کار")}</a>
+            <a href="#help">{t("Help", "مدد")}</a>
+          </nav>
+          <div className="flex items-center gap-3">
+            <button type="button" className="language" onClick={() => setUrdu(!urdu)}>
+              {t("اردو", "English")}
+            </button>
+            <button
+              type="button"
+              aria-label={dark ? "Light mode" : "Dark mode"}
+              className="theme-toggle"
+              onClick={() => setDark(!dark)}
+            >
+              {dark ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+            <Link href="/register" className="nav-register hidden sm:inline-flex">
+              {t("Get started", "شروع کریں")} <ArrowRight size={16} />
+            </Link>
+          </div>
+        </header>
+        <div className="landing-center">
+          <div className="landing-copy">
+            <div className="eyebrow">{t("Shared household management", "گھر کا مشترکہ انتظام")}</div>
+            <h1>
+              <span>{t("Life together,", "مل جل کر،")}</span> <em>{t("beautifully", "خوبصورتی سے")}</em>{" "}
+              <span>{t("organized.", "منظم زندگی۔")}</span>
+            </h1>
+            <p>
+              {t(
+                "Share expenses, settle up and take turns with chores. One place for everyone under your roof.",
+                "مشترکہ اخراجات، حساب اور گھریلو کام، سب ایک جگہ۔",
+              )}
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <a
+                href="#demo"
+                className="gold-button"
+                onPointerMove={(event) => {
+                  if (event.pointerType !== "mouse") return;
+                  const button = event.currentTarget;
+                  const rect = button.getBoundingClientRect();
+                  button.style.setProperty(
+                    "--move-x",
+                    ((event.clientX - rect.left) / rect.width - 0.5) * 9 + "px",
+                  );
+                  button.style.setProperty(
+                    "--move-y",
+                    ((event.clientY - rect.top) / rect.height - 0.5) * 6 + "px",
+                  );
+                }}
+                onPointerLeave={(event) => {
+                  event.currentTarget.style.removeProperty("--move-x");
+                  event.currentTarget.style.removeProperty("--move-y");
+                }}
+              >
+                <Play size={15} fill="currentColor" />
+                {t("Try live demo", "ڈیمو آزمائیں")}
+              </a>
+              <a className="mobile-sign" href="#login-form">
+                {t("Sign in", "لاگ اِن")} <ArrowDown size={15} />
+              </a>
+              <span className="desktop-note">{t("No account needed", "اکاؤنٹ کی ضرورت نہیں")}</span>
             </div>
           </div>
-          <h3>Split the bill</h3>
-          <p>Choose who shared a purchase and attach a photo of the receipt.</p>
-        </article>
-        <article className="preview-card trend-card text-white">
-          <div
-            aria-hidden="true"
-            className="flex h-[126px] items-end justify-between gap-2 rounded-2xl bg-white/5 p-4"
-          >
-            {[38, 62, 52, 83, 65, 96].map((height, i) => (
-              <span
-                key={i}
-                className="preview-bar flex-1 rounded-md bg-[#90bc96] last:bg-[#d4f08a]"
-                style={{ height: height + "%" }}
-              />
-            ))}
-          </div>
-          <h3>See where it went</h3>
-          <p>Compare six months of spending and check how much of this month’s budget is left.</p>
-        </article>
-        <article className="preview-card bg-white">
-          <div
-            aria-hidden="true"
-            className="flex h-[126px] flex-col justify-center gap-4 rounded-2xl bg-[#fbf4e6] p-4 text-sm font-semibold"
-          >
-            <div className="flex items-center gap-2">
-              <span className="grid size-6 place-items-center rounded-full bg-[#315f49] text-white">
-                <Check size={15} />
-              </span>
-              <s>Take out recycling</s>
-            </div>
-            <div className="flex items-center gap-2">
-              <Repeat2 size={22} /> Water the plants
+          <div id="login-form" className="glass-form">
+            <h2>{t("Welcome back", "خوش آمدید")}</h2>
+            <p>{t("Sign in to your household.", "اپنے گھر میں لاگ اِن کریں۔")}</p>
+            {existing && (
+              <p role="alert">This email has a password account. Sign in with its password or reset it.</p>
+            )}
+            <LoginForm urdu={urdu} />
+            {google && (
+              <form action={googleSignIn}>
+                <button className="google-button">{t("Continue with Google", "گوگل سے لاگ اِن کریں")}</button>
+              </form>
+            )}
+            <div className="join-link">
+              {t("New to Homefolio?", "نئے صارف ہیں؟")}{" "}
+              <Link href="/register">{t("Create an account", "اکاؤنٹ بنائیں")}</Link>
             </div>
           </div>
-          <h3>Take turns</h3>
-          <p>Set up a weekly chore once. Each time it’s done, the next person takes over.</p>
-        </article>
-      </div>
-      <div className="mt-10 flex flex-wrap items-center justify-center gap-6 text-sm font-semibold">
-        <Link
-          href="/register"
-          className="inline-flex items-center gap-3 rounded-xl bg-[#1d4937] px-6 py-4 text-white transition hover:bg-[#123526]"
-        >
-          Create an account <ArrowRight size={17} />
-        </Link>
-        <a href="#sign-in" className="inline-flex items-center gap-2 py-3 text-[#315f49]">
-          Back to sign in <ArrowUp size={16} />
+        </div>
+        <a href="#demo" className="explore-link">
+          <ArrowDown size={15} />
+          {t("Explore Homefolio", "مزید دیکھیں")}
         </a>
+      </section>
+      <LiveDemo urdu={urdu} />
+      <section className="tour-block" id="features">
+        <div className="tour-title">
+          <p>{t("How it works", "طریقہ کار")}</p>
+          <h2>{t("From housemates to teammates.", "ایک گھر، ایک ٹیم۔")}</h2>
+        </div>
+        <div className="feature-list">
+          {steps.map(([Icon, title, description], i) => (
+            <article key={i}>
+              <Icon size={26} />
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className="tour-block" id="help">
+        <div className="tour-title">
+          <h2>{t("A few things to know.", "اہم معلومات")}</h2>
+        </div>
+        {[
+          [
+            t("How do I join an existing home?", "گھر میں کیسے شامل ہوں؟"),
+            t(
+              "Create an account, choose Join household and enter the six-character code from a member.",
+              "اکاؤنٹ بنائیں، گھر میں شمولیت منتخب کریں اور چھ حروف کا کوڈ درج کریں۔",
+            ),
+          ],
+          [
+            t("Who can view receipts?", "رسید کون دیکھ سکتا ہے؟"),
+            t(
+              "Receipt photos are shared with your household members. Use sample information only in the public demo.",
+              "رسید گھر کے ممبران دیکھ سکتے ہیں۔ ڈیمو میں صرف فرضی معلومات استعمال کریں۔",
+            ),
+          ],
+          [
+            t("What if I forget my password?", "پاس ورڈ بھول گئے؟"),
+            t(
+              "Choose Forgot password on the sign-in form. The email link expires after 30 minutes.",
+              "لاگ اِن فارم پر پاس ورڈ کی بازیابی منتخب کریں۔ لنک ۳۰ منٹ تک کارآمد ہے۔",
+            ),
+          ],
+        ].map(([q, a]) => (
+          <details key={q}>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </section>
+      <div className="tour-end">
+        <Image src="/illustrations/garden-home.webp" alt="" fill sizes="100vw" className="object-cover" />
+        <h2>{t("Make it your home.", "اپنا گھر بنائیں۔")}</h2>
+        <Link href="/register" className="gold-button">
+          {t("Create your household", "گھر بنائیں")} <ArrowRight size={17} />
+        </Link>
       </div>
-    </section>
+      <footer>
+        <span>© Homefolio</span>
+        <a href="#help">{t("Privacy & help", "رازداری اور مدد")}</a>
+        <a href="#sign-in">{t("Back to sign in", "لاگ اِن")}</a>
+      </footer>
+    </main>
   );
 }

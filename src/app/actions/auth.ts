@@ -1,5 +1,6 @@
 "use server";
 
+import { checkCode, sendCode } from "@/lib/registration-code";
 import bcrypt from "bcryptjs";
 import { AuthError } from "next-auth";
 import { z } from "zod";
@@ -32,30 +33,24 @@ function firstIssueMessage(error: z.ZodError) {
 }
 
 function isUniqueConstraintError(error: unknown) {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "P2002"
-  );
+  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
 }
 
-export async function loginAction(
-  _previousState: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function loginAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
 
   if (!parsed.success) return { error: firstIssueMessage(parsed.error) };
-  if (!(await checkRateLimit("login", parsed.data.email))) return { error: "Too many sign-in attempts. Try again in 15 minutes." };
+  if (!(await checkRateLimit("login", parsed.data.email)))
+    return { error: "Too many sign-in attempts. Try again in 15 minutes." };
 
   try {
     await signIn("credentials", {
       email: parsed.data.email,
       password: parsed.data.password,
+      remember: formData.get("remember") === "on" ? "yes" : "no",
       redirectTo: "/dashboard",
     });
   } catch (error) {
@@ -68,10 +63,22 @@ export async function loginAction(
   return { error: "Unable to sign in. Please try again." };
 }
 
-export async function registerAction(
-  _previousState: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function googleSignIn() {
+  if (!process.env.AUTH_GOOGLE_ID || !process.env.AUTH_GOOGLE_SECRET) return;
+  await signIn("google", { redirectTo: "/dashboard" });
+}
+
+export async function requestRegistrationCode(_: ActionState, data: FormData): Promise<ActionState> {
+  const email = emailSchema.safeParse(data.get("email"));
+  if (!email.success) return { error: "Enter a valid email address." };
+  if (process.env.VERIFY_REGISTRATION !== "true") return { error: "Verification is disabled." };
+  if (!(await checkRateLimit("verification", email.data))) return { error: "Too many requests. Try again later." };
+  if (!(await sendCode(email.data).catch(() => false)))
+    return { error: "Unable to deliver a code. Please try again later." };
+  return { error: null, success: email.data };
+}
+
+export async function registerAction(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = registerSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
@@ -80,7 +87,15 @@ export async function registerAction(
   });
 
   if (!parsed.success) return { error: firstIssueMessage(parsed.error) };
-  if (!(await checkRateLimit("registration", parsed.data.email))) return { error: "Too many account creation attempts. Try again later." };
+  if (!(await checkRateLimit("registration", parsed.data.email)))
+    return { error: "Too many account creation attempts. Try again later." };
+
+  if (
+    process.env.VERIFY_REGISTRATION === "true" &&
+    !(await checkCode(parsed.data.email, String(formData.get("code"))))
+  ) {
+    return { error: "The code is invalid or expired. Request a new code and try again." };
+  }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 12);
 
