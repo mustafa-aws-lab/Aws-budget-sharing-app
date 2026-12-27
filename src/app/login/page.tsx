@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LandingPreview } from "./landing-preview";
 import { AuthShell } from "@/app/auth-hero";
 
 import { auth } from "@/auth";
@@ -19,7 +20,7 @@ function LoginRedirectFallback() {
 
 export default function LoginPage() {
   return (
-    <AuthShell>
+    <AuthShell preview={<LandingPreview />}>
       <Suspense fallback={<LoginRedirectFallback />}>
         <RedirectSignedInUser />
       </Suspense>

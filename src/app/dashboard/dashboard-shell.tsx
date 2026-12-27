@@ -1,3 +1,4 @@
+import { DashboardMotion } from "./dashboard-motion";
 import Link from "next/link";
 
 import { type ReactNode } from "react";
@@ -34,7 +35,7 @@ export function DashboardShell({ panels, name, tab }: {
           </div>
         </div>
       </header>
-      <div className="mx-auto max-w-7xl space-y-5 px-4 pt-5 sm:px-8 sm:pt-7">{panels[current]}</div>
+      <DashboardMotion key={current}>{panels[current]}</DashboardMotion>
     </main>
   );
 }
